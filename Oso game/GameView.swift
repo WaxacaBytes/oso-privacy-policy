@@ -95,7 +95,7 @@ struct GameView: View {
 
             restartButtonView
                 .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 20)
+                .padding(.bottom, 60)
 
             gameOverOverlay
         }
