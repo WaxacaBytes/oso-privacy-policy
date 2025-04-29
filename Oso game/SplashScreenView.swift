@@ -18,7 +18,7 @@ struct SplashScreenView: View {
                 Color.blue.opacity(0.2).ignoresSafeArea()
 
                 VStack(spacing: 40) {
-                    Text("OSOs")
+                    Text("OSO")
                         .font(.system(size: 70, weight: .bold, design: .rounded))
                         .foregroundColor(.blue)
                         .shadow(color: .gray, radius: 2, x: 2, y: 2)
