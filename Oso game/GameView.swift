@@ -60,8 +60,14 @@ struct GameView: View {
     @StateObject private var gameModel = GameModel()
     @State private var selectedLetter: Cell = .o
     @State private var showNewGameAlert = false
-    @State private var restartButtonPressed = false // For button animation
+    @State private var restartButtonPressed = false
     @State private var showingRules = false
+    @State private var showingSettings = false
+
+    // Temporary state for settings modal
+    @State private var tempBoardSize: Int = 8
+    @State private var tempPlayer1Name: String = "Player 1"
+    @State private var tempPlayer2Name: String = "Player 2"
 
     // Use colors from AppColors
     private let playerAccentColors = [AppColors.player1Accent, AppColors.player2Accent]
@@ -70,7 +76,7 @@ struct GameView: View {
 
     // Columns for LazyVGrid
     private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 1), count: GameModel.boardSize)
+        Array(repeating: GridItem(.flexible(), spacing: 1), count: gameModel.boardSize)
     }
 
     var body: some View {
@@ -83,18 +89,47 @@ struct GameView: View {
 
                 letterSelectionView
                 gameBoardView
+                Spacer()
             }
-            // Attach button to bottom safe area edge
-            .safeAreaInset(edge: .bottom) {
-                 restartButtonView
-                    .padding(.bottom, 10) // Add some padding from the absolute bottom edge if needed
-            }
+            .padding(.top)
+
+            restartButtonView
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 20)
 
             gameOverOverlay
         }
+        .ignoresSafeArea()
         .sheet(isPresented: $showingRules) {
             RulesView()
         }
+        .sheet(isPresented: $showingSettings) {
+             // Present Settings View
+             SettingsView(
+                boardSize: $tempBoardSize,
+                player1Name: $tempPlayer1Name,
+                player2Name: $tempPlayer2Name,
+                onSave: {
+                    // Apply the temporary settings to the actual game model
+                    gameModel.applySettings(
+                        newSize: tempBoardSize,
+                        p1Name: tempPlayer1Name,
+                        p2Name: tempPlayer2Name
+                    )
+                }
+             )
+        }
+        .onAppear { // Initialize temp settings AND show modal when view appears
+            syncTempSettings()
+            showingSettings = true // Show settings immediately
+        }
+    }
+
+    // Helper to sync temporary settings state with game model
+    private func syncTempSettings() {
+        tempBoardSize = gameModel.boardSize
+        tempPlayer1Name = gameModel.player1Name
+        tempPlayer2Name = gameModel.player2Name
     }
 
     // Check if the cell is the last placed cell
@@ -108,16 +143,25 @@ struct GameView: View {
     @ViewBuilder
     private var titleHeader: some View {
         HStack {
+            // Settings Button (Leading)
+            Button {
+                syncTempSettings() // Load current settings into temp state
+                showingSettings = true
+            } label: {
+                Image(systemName: "gearshape.fill") // Settings icon
+                    .font(.title2)
+                    .foregroundColor(.white.opacity(0.8))
+                    .padding(.horizontal)
+            }
+            .accessibilityLabel("Game Settings")
+
             Spacer()
-            Text("OsO")
+            Text("OSO")
                 .font(.system(size: 36, weight: .heavy, design: .rounded))
                 .foregroundColor(.white)
             Spacer()
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(AppColors.player1Accent)
-        .overlay(alignment: .trailing) {
+
+            // Rules Button (Trailing)
             Button {
                 showingRules = true
             } label: {
@@ -128,6 +172,9 @@ struct GameView: View {
             }
             .accessibilityLabel("Show Game Rules")
         }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
+        .background(AppColors.player1Accent)
     }
 
     @ViewBuilder
@@ -135,13 +182,16 @@ struct GameView: View {
          HStack {
             PlayerScoreView(
                 playerNumber: 1,
+                playerName: gameModel.player1Name,
                 score: gameModel.player1Score,
                 isActive: gameModel.currentPlayer == 1,
                 bgColor: playerBGColors[0],
                 accentColor: playerAccentColors[0]
             )
             Spacer()
-            Text("Player \(gameModel.currentPlayer)'s Turn")
+            // Use the player's actual name
+            let currentPlayerName = gameModel.currentPlayer == 1 ? gameModel.player1Name : gameModel.player2Name
+            Text("\(currentPlayerName)'s Turn")
                 .font(.system(size: 18, weight: .semibold, design: .rounded))
                 .foregroundColor(playerAccentColors[gameModel.currentPlayer - 1])
                 .lineLimit(1)
@@ -149,6 +199,7 @@ struct GameView: View {
             Spacer()
             PlayerScoreView(
                 playerNumber: 2,
+                playerName: gameModel.player2Name,
                 score: gameModel.player2Score,
                 isActive: gameModel.currentPlayer == 2,
                 bgColor: playerBGColors[1],
@@ -179,21 +230,24 @@ struct GameView: View {
     @ViewBuilder
     private var gameBoardView: some View {
         LazyVGrid(columns: columns, spacing: 1) {
-            ForEach(0..<GameModel.boardSize * GameModel.boardSize, id: \.self) { index in
-                let row = index / GameModel.boardSize
-                let column = index % GameModel.boardSize
-                CellView(
-                    boardCell: gameModel.board[row][column],
-                    isHighlighted: isLastPlacedCell(row: row, column: column),
-                    playerColors: playerAccentColors,
-                    borderColor: gridBorderColor,
-                    onTap: {
-                        let success = gameModel.placeLetter(row: row, column: column, letter: selectedLetter)
-                        // Add haptic feedback on successful placement
-                        if success { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-                    }
-                )
-                .accessibilityLabel("Cell at row \(row + 1), column \(column + 1)")
+            ForEach(0..<gameModel.boardSize * gameModel.boardSize, id: \.self) { index in
+                let row = index / gameModel.boardSize
+                let column = index % gameModel.boardSize
+                if row < gameModel.board.count && column < gameModel.board[row].count {
+                    CellView(
+                        boardCell: gameModel.board[row][column],
+                        isHighlighted: isLastPlacedCell(row: row, column: column),
+                        playerColors: playerAccentColors,
+                        borderColor: gridBorderColor,
+                        onTap: {
+                            let success = gameModel.placeLetter(row: row, column: column, letter: selectedLetter)
+                            if success { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                        }
+                    )
+                    .accessibilityLabel("Cell at row \(row + 1), column \(column + 1)")
+                } else {
+                    Rectangle().fill(Color.clear)
+                }
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -202,7 +256,7 @@ struct GameView: View {
             OsoLinesView(
                 osoLines: gameModel.osoLines,
                 playerColors: playerAccentColors,
-                boardSize: GameModel.boardSize
+                boardSize: gameModel.boardSize
             )
         )
         .padding(.horizontal)
@@ -238,7 +292,6 @@ struct GameView: View {
                 .scaleEffect(restartButtonPressed ? 0.96 : 1.0)
                 .opacity(restartButtonPressed ? 0.9 : 1.0)
         }
-        .padding(.bottom, 30)
         .accessibilityLabel(gameModel.isGameOver ? "Start New Game" : "Restart Current Game")
         .alert("Restart Game?", isPresented: $showNewGameAlert) {
             Button("Restart", role: .destructive) { gameModel.resetGame() }
@@ -255,6 +308,8 @@ struct GameView: View {
                 winner: gameModel.winner,
                 player1Score: gameModel.player1Score,
                 player2Score: gameModel.player2Score,
+                player1Name: gameModel.player1Name,
+                player2Name: gameModel.player2Name,
                 playerColors: playerAccentColors,
                 onNewGame: { gameModel.resetGame() }
             )
@@ -268,6 +323,7 @@ struct GameView: View {
 // Player score view
 struct PlayerScoreView: View {
     let playerNumber: Int
+    let playerName: String
     let score: Int
     let isActive: Bool
     let bgColor: Color
@@ -281,9 +337,11 @@ struct PlayerScoreView: View {
                 .shadow(color: isActive ? accentColor.opacity(0.6) : .clear, radius: 4, y: 1)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Player \(playerNumber)")
+                Text(playerName)
                     .font(.system(size: 15, weight: .medium, design: .rounded))
                     .foregroundColor(AppColors.secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
 
                 Text("\(score)")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
@@ -411,6 +469,8 @@ struct GameOverView: View {
     let winner: Int
     let player1Score: Int
     let player2Score: Int
+    let player1Name: String
+    let player2Name: String
     let playerColors: [Color]
     let onNewGame: () -> Void
     @State private var playAgainPressed = false
@@ -430,7 +490,8 @@ struct GameOverView: View {
                         .font(.system(size: 24, weight: .medium, design: .rounded))
                         .foregroundColor(AppColors.secondaryText)
                 } else {
-                    Text("Player \(winner) wins!")
+                    let winnerName = winner == 1 ? player1Name : player2Name
+                    Text("\(winnerName) wins!")
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundColor(playerColors[winner - 1])
                 }
@@ -443,7 +504,7 @@ struct GameOverView: View {
 
                     HStack(spacing: 60) {
                         VStack {
-                            Text("Player 1")
+                            Text(player1Name)
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(playerColors[0])
                             Text("\(player1Score)")
@@ -451,7 +512,7 @@ struct GameOverView: View {
                                 .foregroundColor(playerColors[0])
                         }
                         VStack {
-                            Text("Player 2")
+                            Text(player2Name)
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(playerColors[1])
                             Text("\(player2Score)")
