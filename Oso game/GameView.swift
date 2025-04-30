@@ -83,7 +83,7 @@ struct GameView: View {
         ZStack {
             AppColors.background.ignoresSafeArea()
 
-            VStack(spacing: 15) {
+            VStack(spacing:20) {
                 titleHeader
                 playersHeader
 
@@ -92,6 +92,7 @@ struct GameView: View {
                 Spacer()
             }
             .padding(.top)
+            .padding(.top, 20)
 
             restartButtonView
                 .frame(maxHeight: .infinity, alignment: .bottom)
