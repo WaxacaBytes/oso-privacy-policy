@@ -58,6 +58,7 @@ struct AppColors {
 
 struct GameView: View {
     @StateObject private var gameModel = GameModel()
+    @EnvironmentObject var localizationManager: LocalizationManager
     @State private var selectedLetter: Cell = .o
     @State private var showNewGameAlert = false
     @State private var restartButtonPressed = false
@@ -119,10 +120,7 @@ struct GameView: View {
                     )
                 }
              )
-        }
-        .onAppear { // Initialize temp settings AND show modal when view appears
-            syncTempSettings()
-            showingSettings = true // Show settings immediately
+             .environmentObject(localizationManager) // Pass to SettingsView sheet
         }
     }
 
@@ -154,10 +152,10 @@ struct GameView: View {
                     .foregroundColor(.white.opacity(0.8))
                     .padding(.horizontal)
             }
-            .accessibilityLabel("Game Settings")
+            .accessibilityLabel(localizationManager.localizedString(forKey: "game_settings_acc"))
 
             Spacer()
-            Text("OSO")
+            Text(localized: "oso_game_title", localizationManager: localizationManager)
                 .font(.system(size: 36, weight: .heavy, design: .rounded))
                 .foregroundColor(.white)
             Spacer()
@@ -171,7 +169,7 @@ struct GameView: View {
                     .foregroundColor(.white.opacity(0.8))
                     .padding(.horizontal)
             }
-            .accessibilityLabel("Show Game Rules")
+            .accessibilityLabel(localizationManager.localizedString(forKey: "show_rules_acc"))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 20)
@@ -192,7 +190,8 @@ struct GameView: View {
             Spacer()
             // Use the player's actual name
             let currentPlayerName = gameModel.currentPlayer == 1 ? gameModel.player1Name : gameModel.player2Name
-            Text("\(currentPlayerName)'s Turn")
+            // Use the manager for the formatted string
+            Text(localized: "players_turn_format", arguments: [currentPlayerName], localizationManager: localizationManager)
                 .font(.system(size: 18, weight: .semibold, design: .rounded))
                 .foregroundColor(playerAccentColors[gameModel.currentPlayer - 1])
                 .lineLimit(1)
@@ -218,7 +217,7 @@ struct GameView: View {
     private var letterSelectionView: some View {
         let currentAccentColor = playerAccentColors[gameModel.currentPlayer - 1]
         HStack(spacing: 20) {
-            Text("Select:")
+            Text(localized: "select_letter_prompt", localizationManager: localizationManager)
                 .font(.system(size: 16, weight: .medium))
                 .foregroundColor(AppColors.secondaryText)
 
@@ -245,7 +244,8 @@ struct GameView: View {
                             if success { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                         }
                     )
-                    .accessibilityLabel("Cell at row \(row + 1), column \(column + 1)")
+                    // Use the manager for the formatted accessibility label
+                    .accessibilityLabel(localizationManager.localizedString(forKey: "cell_location_acc_format", arguments: row + 1, column + 1))
                 } else {
                     Rectangle().fill(Color.clear)
                 }
@@ -282,7 +282,7 @@ struct GameView: View {
             // Haptic feedback for button press
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }) {
-            Text(gameModel.isGameOver ? "New Game" : "Restart Game")
+            Text(localized: gameModel.isGameOver ? "new_game_button" : "restart_game_button", localizationManager: localizationManager)
                 .font(.system(size: 20, weight: .bold, design: .rounded))
                 .foregroundColor(.white)
                 .padding(.horizontal, 40)
@@ -293,12 +293,14 @@ struct GameView: View {
                 .scaleEffect(restartButtonPressed ? 0.96 : 1.0)
                 .opacity(restartButtonPressed ? 0.9 : 1.0)
         }
-        .accessibilityLabel(gameModel.isGameOver ? "Start New Game" : "Restart Current Game")
-        .alert("Restart Game?", isPresented: $showNewGameAlert) {
-            Button("Restart", role: .destructive) { gameModel.resetGame() }
-            Button("Cancel", role: .cancel) { }
+        // Use the manager for accessibility label
+        .accessibilityLabel(localizationManager.localizedString(forKey: gameModel.isGameOver ? "new_game_acc" : "restart_game_acc"))
+        // Use the manager for alert content
+        .alert(localizationManager.localizedString(forKey: "restart_alert_title"), isPresented: $showNewGameAlert) {
+            Button(localizationManager.localizedString(forKey: "restart_alert_button"), role: .destructive) { gameModel.resetGame() }
+            Button(localizationManager.localizedString(forKey: "cancel"), role: .cancel) { }
         } message: {
-            Text("Are you sure you want to restart? Progress will be lost.")
+            Text(localized: "restart_alert_message", localizationManager: localizationManager)
         }
     }
 
@@ -329,6 +331,7 @@ struct PlayerScoreView: View {
     let isActive: Bool
     let bgColor: Color
     let accentColor: Color
+    @EnvironmentObject var localizationManager: LocalizationManager
 
     var body: some View {
         HStack(spacing: 8) {
@@ -406,6 +409,7 @@ struct LetterSelectionButton: View {
     let letter: Cell
     @Binding var selectedLetter: Cell
     let playerAccentColor: Color
+    @EnvironmentObject var localizationManager: LocalizationManager
 
     var body: some View {
         let isSelected = selectedLetter == letter
@@ -423,7 +427,8 @@ struct LetterSelectionButton: View {
                 )
                 .shadow(color: isSelected ? playerAccentColor.opacity(0.3) : Color.black.opacity(0.08), radius: 5, y: 2)
         }
-        .accessibilityLabel("Select letter \(letter.rawValue)")
+        // Use the manager for accessibility label
+        .accessibilityLabel(localizationManager.localizedString(forKey: letter == .o ? "select_letter_o_acc" : "select_letter_s_acc"))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .animation(.easeInOut(duration: 0.2), value: isSelected)
     }
@@ -475,6 +480,7 @@ struct GameOverView: View {
     let playerColors: [Color]
     let onNewGame: () -> Void
     @State private var playAgainPressed = false
+    @EnvironmentObject var localizationManager: LocalizationManager
 
     var body: some View {
         ZStack {
@@ -482,23 +488,23 @@ struct GameOverView: View {
                 .background(.ultraThinMaterial)
 
             VStack(spacing: 25) {
-                Text("Game Over!")
+                Text(localized: "game_over_title", localizationManager: localizationManager)
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .foregroundColor(AppColors.mainText)
 
                 if winner == 0 {
-                    Text("It's a tie!")
+                    Text(localized: "tie_message", localizationManager: localizationManager)
                         .font(.system(size: 24, weight: .medium, design: .rounded))
                         .foregroundColor(AppColors.secondaryText)
                 } else {
                     let winnerName = winner == 1 ? player1Name : player2Name
-                    Text("\(winnerName) wins!")
+                    Text(localized: "winner_message_format", arguments: [winnerName], localizationManager: localizationManager)
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundColor(playerColors[winner - 1])
                 }
 
                 VStack(spacing: 15) {
-                    Text("Final Score")
+                    Text(localized: "final_score_title", localizationManager: localizationManager)
                         .font(.system(size: 16, weight: .semibold, design: .rounded))
                         .foregroundColor(AppColors.secondaryText)
                         .padding(.bottom, 5)
@@ -535,7 +541,7 @@ struct GameOverView: View {
                     }
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                 }) {
-                    Text("Play Again")
+                    Text(localized: "play_again_button", localizationManager: localizationManager)
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                         .foregroundColor(.white)
                         .padding(.horizontal, 40)
@@ -557,43 +563,44 @@ struct GameOverView: View {
 // --- Create a new View for the rules ---
 struct RulesView: View {
     @Environment(\.dismiss) var dismiss
+    @EnvironmentObject var localizationManager: LocalizationManager
 
     var body: some View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 15) {
-                    Text("How to Play")
+                    Text(localized: "rules_heading_how_to_play", localizationManager: localizationManager)
                         .font(.system(.title, design: .rounded)).bold()
                         .padding(.bottom)
 
-                    Text("Objective:")
+                    Text(localized: "rules_heading_objective", localizationManager: localizationManager)
                         .font(.system(.headline, design: .rounded))
-                    Text("Be the player with the most points when the board is full.")
+                    Text(localized: "rules_objective_text", localizationManager: localizationManager)
 
-                    Text("Gameplay:")
+                    Text(localized: "rules_heading_gameplay", localizationManager: localizationManager)
                         .font(.system(.headline, design: .rounded))
-                    Text("1. Players take turns placing either an 'O' or an 'S' into an empty square on the 8x8 grid.")
-                    Text("2. The goal is to form the sequence 'OSO' horizontally, vertically, or diagonally.")
+                    Text(localized: "rules_gameplay_1", localizationManager: localizationManager)
+                    Text(localized: "rules_gameplay_2", localizationManager: localizationManager)
 
-                    Text("Scoring:")
+                    Text(localized: "rules_heading_scoring", localizationManager: localizationManager)
                         .font(.system(.headline, design: .rounded))
-                    Text("• Each time a player forms one or more 'OSO' sequences with their move, they score 1 point FOR EACH 'OSO' formed.")
-                    Text("• After scoring, the same player gets another turn immediately.")
-                    Text("• If a move does not form an 'OSO', the turn passes to the other player.")
+                    Text(localized: "rules_scoring_1", localizationManager: localizationManager)
+                    Text(localized: "rules_scoring_2", localizationManager: localizationManager)
+                    Text(localized: "rules_scoring_3", localizationManager: localizationManager)
 
-                    Text("Game End:")
+                    Text(localized: "rules_heading_game_end", localizationManager: localizationManager)
                         .font(.system(.headline, design: .rounded))
-                    Text("The game ends when all squares on the board are filled. The player with the highest score wins. If scores are tied, it's a draw.")
+                    Text(localized: "rules_game_end_text", localizationManager: localizationManager)
 
                 }
                 .padding()
             }
-            .navigationTitle("Game Rules")
+            .navigationTitle(Text(localized: "rules_title", localizationManager: localizationManager))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Done") {
-                        dismiss()
+                    Button(action: { dismiss() }) {
+                        Text(localized: "done", localizationManager: localizationManager)
                     }
                 }
             }
@@ -603,4 +610,5 @@ struct RulesView: View {
 
 #Preview {
     GameView()
+        .environmentObject(LocalizationManager.shared) // Provide for preview
 }

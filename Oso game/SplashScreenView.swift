@@ -9,16 +9,18 @@ import SwiftUI
 
 struct SplashScreenView: View {
     @State private var isGameStarted = false
+    @EnvironmentObject var localizationManager: LocalizationManager
 
     var body: some View {
         if isGameStarted {
             GameView()
+                .environmentObject(localizationManager)
         } else {
             ZStack {
                 Color.blue.opacity(0.2).ignoresSafeArea()
 
                 VStack(spacing: 40) {
-                    Text("OSO")
+                    Text(localized: "oso_game_title", localizationManager: localizationManager)
                         .font(.system(size: 70, weight: .bold, design: .rounded))
                         .foregroundColor(.blue)
                         .shadow(color: .gray, radius: 2, x: 2, y: 2)
@@ -30,28 +32,23 @@ struct SplashScreenView: View {
                         .shadow(color: .gray.opacity(0.5), radius: 5, x: 0, y: 5) // Optional shadow
 
                     VStack(spacing: 20) {
-                        Text("The Classic O-S-O Game")
+                        Text(localized: "splash_subtitle", localizationManager: localizationManager)
                             .font(.title2)
                             .foregroundColor(.gray)
 
-                        Text("Form 'OSO' patterns to score points!")
+                        Text(localized: "splash_description", localizationManager: localizationManager)
                             .font(.headline)
                             .foregroundColor(.gray)
                     }
-
-                    Button(action: {
-                        isGameStarted = true
-                    }) {
-                        Text("Start Game")
-                            .font(.title2.bold())
-                            .foregroundColor(.white)
-                            .frame(width: 200, height: 60)
-                            .background(Color.blue)
-                            .cornerRadius(15)
-                            .shadow(radius: 5)
-                    }
                 }
                 .padding()
+                .onAppear {
+                    // Wait for 3 seconds then start the game
+                    Task {
+                        try? await Task.sleep(nanoseconds: 2_000_000_000) // 2 seconds
+                        isGameStarted = true
+                    }
+                }
             }
             .transition(.opacity)
             .animation(.easeInOut, value: isGameStarted)
@@ -61,4 +58,5 @@ struct SplashScreenView: View {
 
 #Preview {
     SplashScreenView()
+        .environmentObject(LocalizationManager.shared)
 }

@@ -5,6 +5,8 @@ import SwiftUI
     @State var dummySize = 8
     @State var dummyP1Name = "Player 1"
     @State var dummyP2Name = "Player 2"
+    // Create a dummy manager for the preview
+    let dummyLocalizationManager = LocalizationManager.shared
 
     return SettingsView(
         boardSize: $dummySize,
@@ -12,6 +14,7 @@ import SwiftUI
         player2Name: $dummyP2Name,
         onSave: { print("Preview Save Tapped") }
     )
+    .environmentObject(dummyLocalizationManager) // Provide for preview
 }
 
 // --- NEW Settings View ---
@@ -19,6 +22,12 @@ struct SettingsView: View {
     @Binding var boardSize: Int
     @Binding var player1Name: String
     @Binding var player2Name: String
+
+    // Access the manager from the environment
+    @EnvironmentObject var localizationManager: LocalizationManager
+
+    // State for language selection - REMOVED (now uses manager)
+    // @State private var selectedLanguageCode: String = ...
 
     var onSave: () -> Void // Callback to apply settings
     @Environment(\.dismiss) var dismiss
@@ -29,29 +38,44 @@ struct SettingsView: View {
     var body: some View {
         NavigationView {
             Form {
-                Section("Board Size") {
-                    Stepper("\(boardSize) x \(boardSize)", value: $boardSize, in: boardSizeRange)
+                // Use localizedString directly for Section/Picker titles
+                Section(localizationManager.localizedString(forKey: "settings_section_language")) {
+                    Picker(localizationManager.localizedString(forKey: "settings_picker_language"), selection: $localizationManager.currentLanguage) {
+                        // Text views inside Picker content are fine
+                        Text(localized: "spanish", localizationManager: localizationManager).tag("es")
+                        Text(localized: "english", localizationManager: localizationManager).tag("en")
+                    }
+                    .pickerStyle(.segmented)
                 }
 
-                Section("Player Names") {
-                    TextField("Player 1 Name", text: $player1Name)
-                        .textContentType(.nickname) // Helps with autofill
-                    TextField("Player 2 Name", text: $player2Name)
+                Section(localizationManager.localizedString(forKey: "settings_section_board_size")) {
+                    Stepper(localizationManager.localizedString(forKey: "settings_stepper_size_format", arguments: boardSize, boardSize), value: $boardSize, in: boardSizeRange)
+                }
+
+                Section(localizationManager.localizedString(forKey: "settings_section_player_names")) {
+                    TextField(localizationManager.localizedString(forKey: "settings_textfield_player_1"), text: $player1Name)
+                        .textContentType(.nickname)
+                    TextField(localizationManager.localizedString(forKey: "settings_textfield_player_2"), text: $player2Name)
                         .textContentType(.nickname)
                 }
             }
-            .navigationTitle("Game Settings")
+            // navigationTitle can take a Text view directly
+            .navigationTitle(Text(localized: "settings_title", localizationManager: localizationManager))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Cancel", role: .cancel) {
-                        dismiss()
+                    Button(action: { dismiss() }) {
+                        // Text inside Button is fine
+                        Text(localized: "cancel", localizationManager: localizationManager)
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Save") {
-                        onSave() // Apply settings via callback
+                    Button(action: {
+                        onSave()
                         dismiss()
+                    }) {
+                        // Text inside Button is fine
+                         Text(localized: "save", localizationManager: localizationManager)
                     }
                     .bold()
                 }

@@ -40,7 +40,7 @@ struct OsoLineInfo: Equatable {
 // Manages game state and logic
 class GameModel: ObservableObject {
     // Configurable Settings
-    @Published var boardSize: Int = 8 // Default size, can be changed
+    @Published var boardSize: Int = 5 // Default size, can be changed
     @Published var player1Name: String = "Player 1"
     @Published var player2Name: String = "Player 2"
 
@@ -67,7 +67,7 @@ class GameModel: ObservableObject {
     // Needs to be reinitialized when boardSize changes
     @Published private var emptyCellsCount: Int
 
-    init(initialBoardSize: Int = 8) {
+    init(initialBoardSize: Int = 5) {
         self.boardSize = initialBoardSize
         self.board = Array(repeating: Array(repeating: BoardCell(), count: initialBoardSize), count: initialBoardSize)
         self.emptyCellsCount = initialBoardSize * initialBoardSize
