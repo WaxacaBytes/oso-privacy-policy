@@ -39,10 +39,22 @@ struct OsoLineInfo: Equatable {
 
 // Manages game state and logic
 class GameModel: ObservableObject {
-    // Configurable Settings
-    @Published var boardSize: Int = 5 // Default size, can be changed
-    @Published var player1Name: String = "Player 1"
-    @Published var player2Name: String = "Player 2"
+    // UserDefaults keys
+    private enum SettingsKeys {
+        static let boardSize = "gameBoardSize"
+        static let player1Name = "gamePlayer1Name"
+        static let player2Name = "gamePlayer2Name"
+    }
+
+    // Default values
+    private static let defaultBoardSize = 5
+    private static let defaultPlayer1Name = "Player 1"
+    private static let defaultPlayer2Name = "Player 2"
+
+    // Configurable Settings - Initialized from UserDefaults in init
+    @Published var boardSize: Int
+    @Published var player1Name: String
+    @Published var player2Name: String
 
     // Game board - stores BoardCell objects
     // Needs to be reinitialized when boardSize changes
@@ -67,33 +79,67 @@ class GameModel: ObservableObject {
     // Needs to be reinitialized when boardSize changes
     @Published private var emptyCellsCount: Int
 
-    init(initialBoardSize: Int = 5) {
-        self.boardSize = initialBoardSize
-        self.board = Array(repeating: Array(repeating: BoardCell(), count: initialBoardSize), count: initialBoardSize)
-        self.emptyCellsCount = initialBoardSize * initialBoardSize
+    init() {
+        let defaults = UserDefaults.standard
+
+        // 1. Load size into a local constant first
+        let savedSize = defaults.integer(forKey: SettingsKeys.boardSize)
+        let initialSize = (savedSize >= 4 && savedSize <= 12) ? savedSize : GameModel.defaultBoardSize
+
+        // 2. Initialize all stored properties BEFORE accessing self
+        self.boardSize = initialSize
+
+        let savedP1Name = defaults.string(forKey: SettingsKeys.player1Name) ?? ""
+        self.player1Name = savedP1Name.isEmpty ? GameModel.defaultPlayer1Name : savedP1Name
+
+        let savedP2Name = defaults.string(forKey: SettingsKeys.player2Name) ?? ""
+        self.player2Name = savedP2Name.isEmpty ? GameModel.defaultPlayer2Name : savedP2Name
+
+        // Initialize board and count using the local initialSize
+        self.board = Array(repeating: Array(repeating: BoardCell(), count: initialSize), count: initialSize)
+        self.emptyCellsCount = initialSize * initialSize
+
+        // Now it's safe to access self if needed for further setup
+        print("GameModel Initialized: Size=\(self.boardSize), P1=\(self.player1Name), P2=\(self.player2Name)")
     }
 
     // Apply new settings and reset the game
     func applySettings(newSize: Int, p1Name: String, p2Name: String) {
-        // Update settings only if they changed to avoid unnecessary resets
-        let sizeChanged = newSize != self.boardSize
-        let namesChanged = p1Name != self.player1Name || p2Name != self.player2Name
+        let defaults = UserDefaults.standard
+        var settingsChanged = false
 
-        if sizeChanged {
-             self.boardSize = newSize
-        }
-        if namesChanged {
-            self.player1Name = p1Name.isEmpty ? "Player 1" : p1Name // Use default if empty
-            self.player2Name = p2Name.isEmpty ? "Player 2" : p2Name // Use default if empty
+        // Validate and update size
+        if newSize != self.boardSize && (newSize >= 4 && newSize <= 12) { // Add validation
+            self.boardSize = newSize
+            defaults.set(newSize, forKey: SettingsKeys.boardSize)
+            settingsChanged = true
+            print("Saved boardSize: \(newSize)")
         }
 
-        // Reset the game state if size changed, otherwise just clear scores/lines if only names changed
-        if sizeChanged {
+        // Validate and update player 1 name
+        let finalP1Name = p1Name.isEmpty ? GameModel.defaultPlayer1Name : p1Name
+        if finalP1Name != self.player1Name {
+            self.player1Name = finalP1Name
+            defaults.set(finalP1Name, forKey: SettingsKeys.player1Name)
+            settingsChanged = true
+            print("Saved player1Name: \(finalP1Name)")
+        }
+
+        // Validate and update player 2 name
+        let finalP2Name = p2Name.isEmpty ? GameModel.defaultPlayer2Name : p2Name
+        if finalP2Name != self.player2Name {
+            self.player2Name = finalP2Name
+            defaults.set(finalP2Name, forKey: SettingsKeys.player2Name)
+            settingsChanged = true
+            print("Saved player2Name: \(finalP2Name)")
+        }
+
+        // Reset the game fully ONLY if settings actually changed
+        if settingsChanged {
+            print("Settings changed, resetting game.")
             resetGame(fullReset: true)
-        } else if namesChanged {
-             resetGame(fullReset: false) // Keep board state if only names changed?
-                                        // Or maybe always reset fully? Let's reset fully for simplicity.
-            resetGame(fullReset: true)
+        } else {
+             print("Settings unchanged, no reset needed.")
         }
         // If nothing changed, do nothing
     }
