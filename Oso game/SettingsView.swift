@@ -2,84 +2,114 @@ import SwiftUI
 
 #Preview {
     // Provide dummy data for the preview
-    @State var dummySize = 8
-    @State var dummyP1Name = "Player 1"
-    @State var dummyP2Name = "Player 2"
+    @State var dummySize = 5
+    // Create a dummy model for preview state
+    let dummyGameModel = GameModel()
+    dummyGameModel.numberOfPlayers = 3 // Example for preview
+    dummyGameModel.playerNames = ["Alice", "Bob", "Charlie", "Player 4"]
+
     // Create a dummy manager for the preview
     let dummyLocalizationManager = LocalizationManager.shared
 
     return SettingsView(
-        boardSize: $dummySize,
-        player1Name: $dummyP1Name,
-        player2Name: $dummyP2Name,
+        // Pass dummy bindings derived from the dummy model
+        boardSize: Binding(get: { dummyGameModel.boardSize }, set: { _ in }),
+        gameModel: dummyGameModel, // Pass the model itself
         onSave: { print("Preview Save Tapped") }
     )
     .environmentObject(dummyLocalizationManager) // Provide for preview
 }
 
-// --- NEW Settings View ---
+// --- Settings View ---
 struct SettingsView: View {
-    @Binding var boardSize: Int
-    @Binding var player1Name: String
-    @Binding var player2Name: String
+    // Use the actual game model to initialize state
+    @ObservedObject var gameModel: GameModel
 
-    // Access the manager from the environment
+    // Temporary state for editing within the modal
+    @State private var tempBoardSize: Int
+    @State private var tempNumberOfPlayers: Int
+    // Ensure tempPlayerNames always has capacity for max players (e.g., 4)
+    @State private var tempPlayerNames: [String]
+
+    // Language manager from environment
     @EnvironmentObject var localizationManager: LocalizationManager
-
-    // State for language selection - REMOVED (now uses manager)
-    // @State private var selectedLanguageCode: String = ...
-
     var onSave: () -> Void // Callback to apply settings
     @Environment(\.dismiss) var dismiss
 
-    // Define allowed board size range
+    // Define allowed ranges
     let boardSizeRange = 4...12
+    let numberOfPlayersRange = 2...4
+
+    // Initialize temporary state from the gameModel
+    init(boardSize: Binding<Int>, gameModel: GameModel, onSave: @escaping () -> Void) {
+        // Note: boardSize binding isn't used directly anymore, but kept for signature compatibility if needed elsewhere.
+        // We primarily interact with gameModel now.
+        self.gameModel = gameModel
+        self._tempBoardSize = State(initialValue: gameModel.boardSize)
+        self._tempNumberOfPlayers = State(initialValue: gameModel.numberOfPlayers)
+        // Ensure tempPlayerNames has enough elements for TextFields binding
+        var initialNames = gameModel.playerNames
+        while initialNames.count < 4 {
+             initialNames.append("Player \(initialNames.count + 1)") // Add placeholders if needed
+        }
+        self._tempPlayerNames = State(initialValue: initialNames)
+        self.onSave = onSave
+    }
 
     var body: some View {
         NavigationView {
             Form {
-                // Use localizedString directly for Section/Picker titles
                 Section(localizationManager.localizedString(forKey: "settings_section_language")) {
                     Picker(localizationManager.localizedString(forKey: "settings_picker_language"), selection: $localizationManager.currentLanguage) {
-                        // Text views inside Picker content are fine
                         Text(localized: "spanish", localizationManager: localizationManager).tag("es")
                         Text(localized: "english", localizationManager: localizationManager).tag("en")
                     }
                     .pickerStyle(.segmented)
                 }
 
+                Section(localizationManager.localizedString(forKey: "Number of Players")) { // Add localization key if needed
+                    Stepper("\(tempNumberOfPlayers) Players", value: $tempNumberOfPlayers, in: numberOfPlayersRange)
+                }
+
                 Section(localizationManager.localizedString(forKey: "settings_section_board_size")) {
-                    Stepper(localizationManager.localizedString(forKey: "settings_stepper_size_format", arguments: boardSize, boardSize), value: $boardSize, in: boardSizeRange)
+                    Stepper(localizationManager.localizedString(forKey: "settings_stepper_size_format", arguments: tempBoardSize, tempBoardSize), value: $tempBoardSize, in: boardSizeRange)
                 }
 
                 Section(localizationManager.localizedString(forKey: "settings_section_player_names")) {
-                    TextField(localizationManager.localizedString(forKey: "settings_textfield_player_1"), text: $player1Name)
-                        .textContentType(.nickname)
-                    TextField(localizationManager.localizedString(forKey: "settings_textfield_player_2"), text: $player2Name)
-                        .textContentType(.nickname)
+                    // Dynamically show TextFields based on tempNumberOfPlayers
+                    ForEach(0..<tempNumberOfPlayers, id: \.self) { index in
+                         // Use index to access the correct element in tempPlayerNames
+                         TextField("Player \(index + 1) Name", text: $tempPlayerNames[index])
+                            .textContentType(.nickname)
+                    }
                 }
             }
-            // navigationTitle can take a Text view directly
             .navigationTitle(Text(localized: "settings_title", localizationManager: localizationManager))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button(action: { dismiss() }) {
-                        // Text inside Button is fine
                         Text(localized: "cancel", localizationManager: localizationManager)
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(action: {
-                        onSave()
+                        // Apply settings using the temporary state
+                        gameModel.applySettings(
+                            newNumPlayers: tempNumberOfPlayers,
+                            newSize: tempBoardSize,
+                            potentialNames: tempPlayerNames // Pass the full array
+                        )
+                        // Language is handled by LocalizationManager binding
+                        onSave() // Keep original onSave callback if it does other things
                         dismiss()
                     }) {
-                        // Text inside Button is fine
                          Text(localized: "save", localizationManager: localizationManager)
                     }
                     .bold()
                 }
             }
+            // No .onAppear needed here as init handles state setup
         }
     }
 }

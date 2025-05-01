@@ -20,8 +20,6 @@
 "select_letter_o_acc" = "Seleccionar letra O";
 "select_letter_s_acc" = "Seleccionar letra S";
 "cell_location_acc_format" = "Celda en fila %d, columna %d"; // %d son números de fila/columna
-"new_game_button" = "Nuevo Juego";
-"restart_game_button" = "Reiniciar Juego";
 "new_game_acc" = "Empezar Nuevo Juego";
 "restart_game_acc" = "Reiniciar Juego Actual";
 "restart_alert_title" = "¿Reiniciar Juego?";

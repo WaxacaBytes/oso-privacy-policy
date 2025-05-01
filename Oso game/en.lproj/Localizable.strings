@@ -20,8 +20,6 @@
 "select_letter_o_acc" = "Select letter O";
 "select_letter_s_acc" = "Select letter S";
 "cell_location_acc_format" = "Cell at row %d, column %d"; // %d are row/column numbers
-"new_game_button" = "New Game";
-"restart_game_button" = "Restart Game";
 "new_game_acc" = "Start New Game";
 "restart_game_acc" = "Restart Current Game";
 "restart_alert_title" = "Restart Game?";
