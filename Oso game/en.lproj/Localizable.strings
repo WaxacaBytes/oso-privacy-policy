@@ -1,0 +1,59 @@
+/* General */
+"oso_game_title" = "OSO";
+"cancel" = "Cancel";
+"save" = "Save";
+"done" = "Done";
+"player_1" = "Player 1";
+"player_2" = "Player 2";
+"spanish" = "Spanish";
+"english" = "English";
+
+/* SplashScreenView */
+"splash_subtitle" = "The Classic O-S-O Game";
+"splash_description" = "Form 'OSO' patterns to score points!";
+
+/* GameView & Subviews */
+"game_settings_acc" = "Game Settings";
+"show_rules_acc" = "Show Game Rules";
+"players_turn_format" = "%@'s Turn"; // %@ will be replaced by player name
+"select_letter_prompt" = "Select:";
+"select_letter_o_acc" = "Select letter O";
+"select_letter_s_acc" = "Select letter S";
+"cell_location_acc_format" = "Cell at row %d, column %d"; // %d are row/column numbers
+"new_game_acc" = "Start New Game";
+"restart_game_acc" = "Restart Current Game";
+"restart_alert_title" = "Restart Game?";
+"restart_alert_button" = "Restart";
+"restart_alert_message" = "Are you sure you want to restart? Progress will be lost.";
+
+/* GameOverView */
+"game_over_title" = "Game Over!";
+"tie_message" = "It's a tie!";
+"winner_message_format" = "%@ wins!"; // %@ is winner name
+"final_score_title" = "Final Score";
+"play_again_button" = "Play Again";
+
+/* RulesView */
+"rules_title" = "Game Rules";
+"rules_heading_how_to_play" = "How to Play";
+"rules_heading_objective" = "Objective:";
+"rules_objective_text" = "Be the player with the most points when the board is full.";
+"rules_heading_gameplay" = "Gameplay:";
+"rules_gameplay_1" = "1. Players take turns placing either an 'O' or an 'S' into an empty square on the 5x5 grid.";
+"rules_gameplay_2" = "2. The goal is to form the sequence 'OSO' horizontally, vertically, or diagonally.";
+"rules_heading_scoring" = "Scoring:";
+"rules_scoring_1" = "• Each time a player forms one or more 'OSO' sequences with their move, they score 1 point FOR EACH 'OSO' formed.";
+"rules_scoring_2" = "• After scoring, the same player gets another turn immediately.";
+"rules_scoring_3" = "• If a move does not form an 'OSO', the turn passes to the other player.";
+"rules_heading_game_end" = "Game End:";
+"rules_game_end_text" = "The game ends when all squares on the board are filled. The player with the highest score wins. If scores are tied, it's a draw.";
+
+/* SettingsView */
+"settings_title" = "Game Settings";
+"settings_section_language" = "Language";
+"settings_picker_language" = "Select Language";
+"settings_section_board_size" = "Board Size";
+"settings_stepper_size_format" = "%d x %d"; // %d is board size
+"settings_section_player_names" = "Player Names";
+"settings_textfield_player_1" = "Player 1 Name";
+"settings_textfield_player_2" = "Player 2 Name";
