@@ -18,10 +18,16 @@ struct SplashScreenView: View {
                 Color.blue.opacity(0.2).ignoresSafeArea()
 
                 VStack(spacing: 40) {
-                    Text("OSOs")
+                    Text("OSO")
                         .font(.system(size: 70, weight: .bold, design: .rounded))
                         .foregroundColor(.blue)
                         .shadow(color: .gray, radius: 2, x: 2, y: 2)
+
+                    Image("OsoSplashScreen") // Assuming this is the name of your image asset
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 300, height: 300)
+                        .shadow(color: .gray.opacity(0.5), radius: 5, x: 0, y: 5) // Optional shadow
 
                     VStack(spacing: 20) {
                         Text("The Classic O-S-O Game")

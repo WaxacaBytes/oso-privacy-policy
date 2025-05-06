@@ -28,27 +28,46 @@ extension Color {
     }
 }
 
-// Define app colors
+// Define app colors - Updated for a friendlier theme
 struct AppColors {
-    static let background = Color(hex: "#F2F5F9")
-    static let mainText = Color(hex: "#222222")
-    static let player1BG = Color(hex: "#E0F0FF")
-    static let player1Accent = Color(hex: "#4D8CFF") // Blue
-    static let player2BG = Color(hex: "#FFE0E0")
-    static let player2Accent = Color(hex: "#FF4D4D") // Red
-    static let restartButton = Color(hex: "#3973E5")
-    static let gridBorder = Color.gray.opacity(0.4)
+    static let background = Color(hex: "#F9FAFB") // Very light gray
+    static let mainText = Color(hex: "#374151") // Dark Gray
+    static let secondaryText = Color(hex: "#6B7280") // Medium Gray
+
+    // Player 1 (Blue)
+    static let player1BG = Color(hex: "#E0F2FE") // Lighter Blue BG
+    static let player1Accent = Color(hex: "#3B82F6") // Brighter Blue
+
+    // Player 2 (Orange/Coral)
+    static let player2BG = Color(hex: "#FFF7ED") // Light Orange BG
+    static let player2Accent = Color(hex: "#F97316") // Bright Orange
+
+    // Buttons
+    static let restartButton = Color(hex: "#2563EB") // Stronger Blue for Restart
+    static let restartButtonShadow = Color.blue.opacity(0.4)
     static let letterSelectionBG = Color.white
-    static let letterSelectedBG = Color(hex: "#D0E4FF") // Light blue for selected letter
+    static let letterSelectedBG = Color(hex: "#DBEAFE") // Light Blue for Selected 'O'/'S'
     static let letterSelectedBorder = AppColors.player1Accent
-    static let letterDeselectedBorder = Color.gray
+    static let letterDeselectedBorder = Color(hex: "#D1D5DB") // Lighter Gray border
+
+    // Grid
+    static let gridBorder = Color(hex: "#E5E7EB") // Light Gray grid lines
+    static let cellHighlight = Color.yellow.opacity(0.3)
+    static let lineGlow = Color.white.opacity(0.7)
 }
 
 struct GameView: View {
     @StateObject private var gameModel = GameModel()
     @State private var selectedLetter: Cell = .o
     @State private var showNewGameAlert = false
-    @State private var restartButtonPressed = false // For button animation
+    @State private var restartButtonPressed = false
+    @State private var showingRules = false
+    @State private var showingSettings = false
+
+    // Temporary state for settings modal
+    @State private var tempBoardSize: Int = 8
+    @State private var tempPlayer1Name: String = "Player 1"
+    @State private var tempPlayer2Name: String = "Player 2"
 
     // Use colors from AppColors
     private let playerAccentColors = [AppColors.player1Accent, AppColors.player2Accent]
@@ -57,25 +76,61 @@ struct GameView: View {
 
     // Columns for LazyVGrid
     private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 1), count: GameModel.boardSize)
+        Array(repeating: GridItem(.flexible(), spacing: 1), count: gameModel.boardSize)
     }
 
     var body: some View {
         ZStack {
             AppColors.background.ignoresSafeArea()
 
-            VStack(spacing: 20) {
-                playerScoresView
-                turnIndicatorView
+            VStack(spacing:20) {
+                titleHeader
+                playersHeader
+
                 letterSelectionView
                 gameBoardView
-                Spacer() // Push button to bottom
-                restartButtonView
+                Spacer()
             }
+            .padding(.top)
+            .padding(.top, 20)
 
-            // Game Over Overlay (Keep existing logic)
+            restartButtonView
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 60)
+
             gameOverOverlay
         }
+        .ignoresSafeArea()
+        .sheet(isPresented: $showingRules) {
+            RulesView()
+        }
+        .sheet(isPresented: $showingSettings) {
+             // Present Settings View
+             SettingsView(
+                boardSize: $tempBoardSize,
+                player1Name: $tempPlayer1Name,
+                player2Name: $tempPlayer2Name,
+                onSave: {
+                    // Apply the temporary settings to the actual game model
+                    gameModel.applySettings(
+                        newSize: tempBoardSize,
+                        p1Name: tempPlayer1Name,
+                        p2Name: tempPlayer2Name
+                    )
+                }
+             )
+        }
+        .onAppear { // Initialize temp settings AND show modal when view appears
+            syncTempSettings()
+            showingSettings = true // Show settings immediately
+        }
+    }
+
+    // Helper to sync temporary settings state with game model
+    private func syncTempSettings() {
+        tempBoardSize = gameModel.boardSize
+        tempPlayer1Name = gameModel.player1Name
+        tempPlayer2Name = gameModel.player2Name
     }
 
     // Check if the cell is the last placed cell
@@ -87,83 +142,129 @@ struct GameView: View {
     // MARK: - Computed View Properties
 
     @ViewBuilder
-    private var playerScoresView: some View {
+    private var titleHeader: some View {
         HStack {
+            // Settings Button (Leading)
+            Button {
+                syncTempSettings() // Load current settings into temp state
+                showingSettings = true
+            } label: {
+                Image(systemName: "gearshape.fill") // Settings icon
+                    .font(.title2)
+                    .foregroundColor(.white.opacity(0.8))
+                    .padding(.horizontal)
+            }
+            .accessibilityLabel("Game Settings")
+
+            Spacer()
+            Text("OSO")
+                .font(.system(size: 36, weight: .heavy, design: .rounded))
+                .foregroundColor(.white)
+            Spacer()
+
+            // Rules Button (Trailing)
+            Button {
+                showingRules = true
+            } label: {
+                Image(systemName: "questionmark.circle.fill")
+                    .font(.title2)
+                    .foregroundColor(.white.opacity(0.8))
+                    .padding(.horizontal)
+            }
+            .accessibilityLabel("Show Game Rules")
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
+        .background(AppColors.player1Accent)
+    }
+
+    @ViewBuilder
+    private var playersHeader: some View {
+         HStack {
             PlayerScoreView(
                 playerNumber: 1,
+                playerName: gameModel.player1Name,
                 score: gameModel.player1Score,
                 isActive: gameModel.currentPlayer == 1,
                 bgColor: playerBGColors[0],
                 accentColor: playerAccentColors[0]
             )
             Spacer()
-            Text("OSOs")
-                .font(.system(size: 40, weight: .bold, design: .rounded))
-                .foregroundColor(AppColors.mainText)
+            // Use the player's actual name
+            let currentPlayerName = gameModel.currentPlayer == 1 ? gameModel.player1Name : gameModel.player2Name
+            Text("\(currentPlayerName)'s Turn")
+                .font(.system(size: 18, weight: .semibold, design: .rounded))
+                .foregroundColor(playerAccentColors[gameModel.currentPlayer - 1])
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Spacer()
             PlayerScoreView(
                 playerNumber: 2,
+                playerName: gameModel.player2Name,
                 score: gameModel.player2Score,
                 isActive: gameModel.currentPlayer == 2,
                 bgColor: playerBGColors[1],
                 accentColor: playerAccentColors[1]
             )
         }
+        .padding()
+        .background(playerBGColors[gameModel.currentPlayer - 1])
+        .cornerRadius(12)
         .padding(.horizontal)
-    }
-
-    @ViewBuilder
-    private var turnIndicatorView: some View {
-        Text("Player \(gameModel.currentPlayer)'s Turn")
-            .font(.system(size: 18, weight: .regular, design: .rounded))
-            .foregroundColor(playerAccentColors[gameModel.currentPlayer - 1])
-            .animation(.easeInOut(duration: 0.3), value: gameModel.currentPlayer)
+        .animation(.easeInOut(duration: 0.4), value: gameModel.currentPlayer)
     }
 
     @ViewBuilder
     private var letterSelectionView: some View {
-        HStack(spacing: 30) {
-            Text("Select letter:")
-                .font(.system(size: 16, weight: .regular))
-                .foregroundColor(AppColors.mainText.opacity(0.7))
+        let currentAccentColor = playerAccentColors[gameModel.currentPlayer - 1]
+        HStack(spacing: 20) {
+            Text("Select:")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundColor(AppColors.secondaryText)
 
-            LetterSelectionButton(letter: .o, selectedLetter: $selectedLetter)
-            LetterSelectionButton(letter: .s, selectedLetter: $selectedLetter)
+            LetterSelectionButton(letter: .o, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
+            LetterSelectionButton(letter: .s, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
         }
+        .padding(.top, 5)
     }
 
     @ViewBuilder
     private var gameBoardView: some View {
         LazyVGrid(columns: columns, spacing: 1) {
-            ForEach(0..<GameModel.boardSize * GameModel.boardSize, id: \.self) { index in
-                let row = index / GameModel.boardSize
-                let column = index % GameModel.boardSize
-                CellView(
-                    boardCell: gameModel.board[row][column],
-                    isHighlighted: isLastPlacedCell(row: row, column: column),
-                    playerColors: playerAccentColors,
-                    borderColor: gridBorderColor,
-                    onTap: {
-                        let success = gameModel.placeLetter(row: row, column: column, letter: selectedLetter)
-                        // Optional: Add feedback if placement fails (e.g., vibration)
-                    }
-                )
-                .accessibilityLabel("Cell at row \(row + 1), column \(column + 1)")
+            ForEach(0..<gameModel.boardSize * gameModel.boardSize, id: \.self) { index in
+                let row = index / gameModel.boardSize
+                let column = index % gameModel.boardSize
+                if row < gameModel.board.count && column < gameModel.board[row].count {
+                    CellView(
+                        boardCell: gameModel.board[row][column],
+                        isHighlighted: isLastPlacedCell(row: row, column: column),
+                        playerColors: playerAccentColors,
+                        borderColor: gridBorderColor,
+                        onTap: {
+                            let success = gameModel.placeLetter(row: row, column: column, letter: selectedLetter)
+                            if success { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                        }
+                    )
+                    .accessibilityLabel("Cell at row \(row + 1), column \(column + 1)")
+                } else {
+                    Rectangle().fill(Color.clear)
+                }
             }
         }
-        .aspectRatio(1, contentMode: .fit) // Maintain square aspect ratio
-        .background(gridBorderColor) // Background acts as the grid lines between cells
+        .aspectRatio(1, contentMode: .fit)
+        .background(gridBorderColor)
         .overlay(
-            // Draw OSO lines over the grid
             OsoLinesView(
                 osoLines: gameModel.osoLines,
                 playerColors: playerAccentColors,
-                boardSize: GameModel.boardSize
+                boardSize: gameModel.boardSize
             )
         )
         .padding(.horizontal)
-        .animation(.easeInOut(duration: 0.3), value: gameModel.board) // Animate board changes
-        .animation(.easeInOut(duration: 0.3), value: gameModel.osoLines) // Animate line drawing
+        .animation(.easeInOut(duration: 0.3), value: gameModel.board)
+        .animation(.easeInOut(duration: 0.3), value: gameModel.osoLines)
+        .cornerRadius(8)
+        .shadow(color: Color.black.opacity(0.05), radius: 5, y: 3)
     }
 
     @ViewBuilder
@@ -174,27 +275,24 @@ struct GameView: View {
             } else {
                 showNewGameAlert = true
             }
-            // Button press animation
-            withAnimation(.easeInOut(duration: 0.1)) {
-                restartButtonPressed = true
-            }
+            withAnimation(.easeInOut(duration: 0.1)) { restartButtonPressed = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    restartButtonPressed = false
-                }
+                withAnimation(.easeInOut(duration: 0.2)) { restartButtonPressed = false }
             }
+            // Haptic feedback for button press
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }) {
             Text(gameModel.isGameOver ? "New Game" : "Restart Game")
-                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .font(.system(size: 20, weight: .bold, design: .rounded))
                 .foregroundColor(.white)
-                .padding(.horizontal, 30)
-                .padding(.vertical, 12)
+                .padding(.horizontal, 40)
+                .padding(.vertical, 15)
                 .background(AppColors.restartButton)
                 .clipShape(Capsule())
-                .scaleEffect(restartButtonPressed ? 0.95 : 1.0) // Scale effect on press
-                .opacity(restartButtonPressed ? 0.8 : 1.0)   // Opacity effect on press
+                .shadow(color: AppColors.restartButtonShadow, radius: restartButtonPressed ? 3 : 8, y: restartButtonPressed ? 2 : 4)
+                .scaleEffect(restartButtonPressed ? 0.96 : 1.0)
+                .opacity(restartButtonPressed ? 0.9 : 1.0)
         }
-        .padding(.bottom)
         .accessibilityLabel(gameModel.isGameOver ? "Start New Game" : "Restart Current Game")
         .alert("Restart Game?", isPresented: $showNewGameAlert) {
             Button("Restart", role: .destructive) { gameModel.resetGame() }
@@ -211,6 +309,8 @@ struct GameView: View {
                 winner: gameModel.winner,
                 player1Score: gameModel.player1Score,
                 player2Score: gameModel.player2Score,
+                player1Name: gameModel.player1Name,
+                player2Name: gameModel.player2Name,
                 playerColors: playerAccentColors,
                 onNewGame: { gameModel.resetGame() }
             )
@@ -224,6 +324,7 @@ struct GameView: View {
 // Player score view
 struct PlayerScoreView: View {
     let playerNumber: Int
+    let playerName: String
     let score: Int
     let isActive: Bool
     let bgColor: Color
@@ -231,29 +332,30 @@ struct PlayerScoreView: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            // Player Color Circle
             Circle()
                 .fill(accentColor)
-                .frame(width: 10, height: 10)
-                .shadow(color: isActive ? accentColor.opacity(0.7) : .clear, radius: 3)
+                .frame(width: 12, height: 12)
+                .shadow(color: isActive ? accentColor.opacity(0.6) : .clear, radius: 4, y: 1)
 
-            // Player Info
             VStack(alignment: .leading, spacing: 2) {
-                Text("Player \(playerNumber)")
-                    .font(.system(size: 14, weight: .medium, design: .rounded))
-                    .foregroundColor(AppColors.mainText.opacity(0.8))
+                Text(playerName)
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundColor(AppColors.secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
 
                 Text("\(score)")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundColor(accentColor)
             }
         }
-        .padding(12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .background(bgColor)
-        .cornerRadius(10)
+        .cornerRadius(12)
         .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(isActive ? accentColor : Color.clear, lineWidth: 2)
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(isActive ? accentColor : Color.clear, lineWidth: 2.5)
         )
         .animation(.easeInOut(duration: 0.3), value: isActive)
     }
@@ -266,39 +368,36 @@ struct CellView: View {
     let playerColors: [Color]
     let borderColor: Color
     let onTap: () -> Void
-    @State private var isPressed = false // For tap animation
+    @State private var isPressed = false
 
     var body: some View {
-        Rectangle() // Use Rectangle for background fill
-            .fill(AppColors.letterSelectionBG) // Cell background
+        Rectangle()
+            .fill(isHighlighted ? AppColors.cellHighlight : AppColors.letterSelectionBG)
             .aspectRatio(1, contentMode: .fit)
             .overlay(
                 Text(boardCell.cell.rawValue)
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
                     .foregroundColor(boardCell.player != nil ? playerColors[boardCell.player! - 1] : Color.clear)
-                    .minimumScaleFactor(0.5) // Allow text to shrink if needed
+                    .minimumScaleFactor(0.5)
             )
             .overlay(
-                // Border
                 Rectangle().stroke(borderColor, lineWidth: 1)
             )
-            .scaleEffect(isPressed ? 0.9 : 1.0)
-            .shadow(radius: isPressed ? 4 : 0)
-            .background(Color.white) // Ensure background for shadow
-            .contentShape(Rectangle()) // Define hit area
+            .scaleEffect(isPressed ? 0.92 : 1.0)
+            .shadow(color: Color.black.opacity(isPressed ? 0.15 : 0), radius: isPressed ? 5 : 0, y: isPressed ? 3 : 0)
+            .background(AppColors.letterSelectionBG)
+            .contentShape(Rectangle())
             .onTapGesture {
-                guard boardCell.cell == .empty else { return } // Only allow tapping empty cells
+                guard boardCell.cell == .empty else { return }
                 onTap()
-                withAnimation(.spring(response: 0.2, dampingFraction: 0.5)) {
-                    isPressed = true
-                }
+                // Tap animation
+                withAnimation(.spring(response: 0.2, dampingFraction: 0.6)) { isPressed = true }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                    withAnimation(.spring()) {
-                        isPressed = false
-                    }
+                    withAnimation(.spring()) { isPressed = false }
                 }
             }
             .disabled(boardCell.cell != .empty)
+            .animation(.easeInOut(duration: 0.2), value: boardCell)
     }
 }
 
@@ -306,22 +405,27 @@ struct CellView: View {
 struct LetterSelectionButton: View {
     let letter: Cell
     @Binding var selectedLetter: Cell
+    let playerAccentColor: Color
 
     var body: some View {
+        let isSelected = selectedLetter == letter
+
         Button(action: { selectedLetter = letter }) {
             Text(letter.rawValue)
-                .font(.system(size: 24, weight: .bold, design: .rounded))
-                .foregroundColor(AppColors.mainText)
-                .frame(width: 44, height: 44) // Ensure minimum hit target size
-                .background(selectedLetter == letter ? AppColors.letterSelectedBG : AppColors.letterSelectionBG)
-                .cornerRadius(8)
+                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .foregroundColor(playerAccentColor)
+                .frame(width: 50, height: 50)
+                .background(isSelected ? playerAccentColor.opacity(0.15) : AppColors.letterSelectionBG)
+                .cornerRadius(10)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(selectedLetter == letter ? AppColors.letterSelectedBorder : AppColors.letterDeselectedBorder, lineWidth: 2)
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(isSelected ? playerAccentColor : AppColors.letterDeselectedBorder, lineWidth: 2.5)
                 )
+                .shadow(color: isSelected ? playerAccentColor.opacity(0.3) : Color.black.opacity(0.08), radius: 5, y: 2)
         }
         .accessibilityLabel("Select letter \(letter.rawValue)")
-        .accessibilityAddTraits(selectedLetter == letter ? [.isSelected] : [])
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .animation(.easeInOut(duration: 0.2), value: isSelected)
     }
 }
 
@@ -340,10 +444,9 @@ struct OsoLinesView: View {
                 let player = lineInfo.player
                 let color = playerColors[player - 1]
 
-                // Calculate positions based on cell size
+                // Calculations remain the same
                 let cellWidth = geometry.size.width / CGFloat(boardSize)
                 let cellHeight = geometry.size.height / CGFloat(boardSize)
-
                 let startX = (CGFloat(start.col) + 0.5) * cellWidth
                 let startY = (CGFloat(start.row) + 0.5) * cellHeight
                 let endX = (CGFloat(end.col) + 0.5) * cellWidth
@@ -353,11 +456,11 @@ struct OsoLinesView: View {
                     path.move(to: CGPoint(x: startX, y: startY))
                     path.addLine(to: CGPoint(x: endX, y: endY))
                 }
-                .stroke(color, lineWidth: 4)
-                .shadow(color: color.opacity(0.8), radius: 5, x: 0, y: 0) // Add glow effect
+                .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .shadow(color: AppColors.lineGlow, radius: 8)
+                .shadow(color: color.opacity(0.5), radius: 5)
             }
         }
-        // Ensure lines appear above cells but below overlay like GameOverView
         .allowsHitTesting(false)
     }
 }
@@ -367,76 +470,134 @@ struct GameOverView: View {
     let winner: Int
     let player1Score: Int
     let player2Score: Int
+    let player1Name: String
+    let player2Name: String
     let playerColors: [Color]
     let onNewGame: () -> Void
+    @State private var playAgainPressed = false
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.7)
+            AppColors.background.opacity(0.8).ignoresSafeArea()
+                .background(.ultraThinMaterial)
 
-            VStack(spacing: 20) {
+            VStack(spacing: 25) {
                 Text("Game Over!")
-                    .font(.largeTitle)
-                    .bold()
-                    .foregroundColor(.white)
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .foregroundColor(AppColors.mainText)
 
                 if winner == 0 {
                     Text("It's a tie!")
-                        .font(.title)
-                        .foregroundColor(.white)
+                        .font(.system(size: 24, weight: .medium, design: .rounded))
+                        .foregroundColor(AppColors.secondaryText)
                 } else {
-                    Text("Player \(winner) wins!")
-                        .font(.title)
+                    let winnerName = winner == 1 ? player1Name : player2Name
+                    Text("\(winnerName) wins!")
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundColor(playerColors[winner - 1])
                 }
 
-                VStack(spacing: 10) {
+                VStack(spacing: 15) {
                     Text("Final Score")
-                        .font(.headline)
-                        .foregroundColor(.white)
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundColor(AppColors.secondaryText)
+                        .padding(.bottom, 5)
 
-                    HStack(spacing: 50) {
+                    HStack(spacing: 60) {
                         VStack {
-                            Text("Player 1")
+                            Text(player1Name)
+                                .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(playerColors[0])
                             Text("\(player1Score)")
-                                .font(.title2)
-                                .bold()
+                                .font(.system(size: 28, weight: .bold, design: .rounded))
                                 .foregroundColor(playerColors[0])
                         }
-
                         VStack {
-                            Text("Player 2")
+                            Text(player2Name)
+                                .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(playerColors[1])
                             Text("\(player2Score)")
-                                .font(.title2)
-                                .bold()
+                                .font(.system(size: 28, weight: .bold, design: .rounded))
                                 .foregroundColor(playerColors[1])
                         }
                     }
                 }
-                .padding()
-                .background(Color.white.opacity(0.2))
-                .cornerRadius(10)
+                .padding(20)
+                .background(Color.white.opacity(0.7))
+                .cornerRadius(15)
+                .shadow(color: Color.black.opacity(0.05), radius: 8, y: 4)
 
-                Button(action: onNewGame) {
+                Button(action: {
+                    onNewGame()
+                    withAnimation(.easeInOut(duration: 0.1)) { playAgainPressed = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        withAnimation(.easeInOut(duration: 0.2)) { playAgainPressed = false }
+                    }
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                }) {
                     Text("Play Again")
-                        .font(.title2)
-                        .bold()
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
                         .foregroundColor(.white)
-                        .frame(width: 200, height: 60)
-                        .background(Color.green)
-                        .cornerRadius(15)
-                        .shadow(radius: 5)
+                        .padding(.horizontal, 40)
+                        .padding(.vertical, 15)
+                        .background(AppColors.restartButton)
+                        .clipShape(Capsule())
+                        .shadow(color: AppColors.restartButtonShadow, radius: playAgainPressed ? 3 : 8, y: playAgainPressed ? 2 : 4)
+                        .scaleEffect(playAgainPressed ? 0.96 : 1.0)
+                        .opacity(playAgainPressed ? 0.9 : 1.0)
                 }
-                .padding(.top, 10)
+                .padding(.top, 15)
             }
             .padding(40)
-            .background(Color.gray.opacity(0.8))
-            .cornerRadius(20)
-            .shadow(radius: 10)
         }
         .ignoresSafeArea()
+    }
+}
+
+// --- Create a new View for the rules ---
+struct RulesView: View {
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        NavigationView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 15) {
+                    Text("How to Play")
+                        .font(.system(.title, design: .rounded)).bold()
+                        .padding(.bottom)
+
+                    Text("Objective:")
+                        .font(.system(.headline, design: .rounded))
+                    Text("Be the player with the most points when the board is full.")
+
+                    Text("Gameplay:")
+                        .font(.system(.headline, design: .rounded))
+                    Text("1. Players take turns placing either an 'O' or an 'S' into an empty square on the 8x8 grid.")
+                    Text("2. The goal is to form the sequence 'OSO' horizontally, vertically, or diagonally.")
+
+                    Text("Scoring:")
+                        .font(.system(.headline, design: .rounded))
+                    Text("• Each time a player forms one or more 'OSO' sequences with their move, they score 1 point FOR EACH 'OSO' formed.")
+                    Text("• After scoring, the same player gets another turn immediately.")
+                    Text("• If a move does not form an 'OSO', the turn passes to the other player.")
+
+                    Text("Game End:")
+                        .font(.system(.headline, design: .rounded))
+                    Text("The game ends when all squares on the board are filled. The player with the highest score wins. If scores are tied, it's a draw.")
+
+                }
+                .padding()
+            }
+            .navigationTitle("Game Rules")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 }
 

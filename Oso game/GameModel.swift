@@ -39,10 +39,14 @@ struct OsoLineInfo: Equatable {
 
 // Manages game state and logic
 class GameModel: ObservableObject {
-    static let boardSize = 8
+    // Configurable Settings
+    @Published var boardSize: Int = 8 // Default size, can be changed
+    @Published var player1Name: String = "Player 1"
+    @Published var player2Name: String = "Player 2"
 
     // Game board - stores BoardCell objects
-    @Published var board: [[BoardCell]] = Array(repeating: Array(repeating: BoardCell(), count: boardSize), count: boardSize)
+    // Needs to be reinitialized when boardSize changes
+    @Published var board: [[BoardCell]]
 
     // Player scores
     @Published var player1Score = 0
@@ -60,11 +64,62 @@ class GameModel: ObservableObject {
     @Published var osoLines: [OsoLineInfo] = []
 
     // Track empty cells count to determine when game is over
-    private var emptyCellsCount = boardSize * boardSize
+    // Needs to be reinitialized when boardSize changes
+    @Published private var emptyCellsCount: Int
+
+    init(initialBoardSize: Int = 8) {
+        self.boardSize = initialBoardSize
+        self.board = Array(repeating: Array(repeating: BoardCell(), count: initialBoardSize), count: initialBoardSize)
+        self.emptyCellsCount = initialBoardSize * initialBoardSize
+    }
+
+    // Apply new settings and reset the game
+    func applySettings(newSize: Int, p1Name: String, p2Name: String) {
+        // Update settings only if they changed to avoid unnecessary resets
+        let sizeChanged = newSize != self.boardSize
+        let namesChanged = p1Name != self.player1Name || p2Name != self.player2Name
+
+        if sizeChanged {
+             self.boardSize = newSize
+        }
+        if namesChanged {
+            self.player1Name = p1Name.isEmpty ? "Player 1" : p1Name // Use default if empty
+            self.player2Name = p2Name.isEmpty ? "Player 2" : p2Name // Use default if empty
+        }
+
+        // Reset the game state if size changed, otherwise just clear scores/lines if only names changed
+        if sizeChanged {
+            resetGame(fullReset: true)
+        } else if namesChanged {
+             resetGame(fullReset: false) // Keep board state if only names changed?
+                                        // Or maybe always reset fully? Let's reset fully for simplicity.
+            resetGame(fullReset: true)
+        }
+        // If nothing changed, do nothing
+    }
+
+    // Reset the game
+    func resetGame(fullReset: Bool = true) { // Added parameter
+        if fullReset {
+             board = Array(repeating: Array(repeating: BoardCell(), count: boardSize), count: boardSize)
+             emptyCellsCount = boardSize * boardSize
+             lastPlacedCell = nil
+             isGameOver = false
+             winner = 0
+             currentPlayer = 1 // Reset starting player?
+        }
+        // Always reset scores and lines
+        player1Score = 0
+        player2Score = 0
+        osoLines = []
+        // If not a full reset, maybe keep lastPlacedCell and currentPlayer?
+        // Decided to always reset fully when settings are applied for now.
+    }
 
     // Place a letter on the board
     func placeLetter(row: Int, column: Int, letter: Cell) -> Bool {
-        // Check if the cell is empty
+        // Bounds check is important now size is variable
+        guard isValidCoordinate(row, column) else { return false }
         guard board[row][column].cell == .empty else { return false }
 
         // Place the letter
@@ -108,63 +163,70 @@ class GameModel: ObservableObject {
     func checkForOsos(row: Int, column: Int) -> Int {
         var osoCount = 0
 
-        // All 8 directions to check
-        let directions = [
-            (-1, -1), (-1, 0), (-1, 1),  // Top-left, Top, Top-right
-            (0, -1),           (0, 1),   // Left, Right
-            (1, -1),  (1, 0),  (1, 1)    // Bottom-left, Bottom, Bottom-right
+        // Check only 4 unique directional axes to avoid double counting
+        let uniqueAxes = [
+            (0, 1),  // Horizontal
+            (1, 0),  // Vertical
+            (1, 1),  // Diagonal \
+            (-1, 1) // Diagonal /
         ]
 
-        for direction in directions {
+        for direction in uniqueAxes {
             osoCount += checkOsoInDirection(row: row, column: column, dRow: direction.0, dCol: direction.1)
         }
 
         return osoCount
     }
 
-    // Check for OSO in a specific direction
+    // Check for OSO in a specific direction axis
     private func checkOsoInDirection(row: Int, column: Int, dRow: Int, dCol: Int) -> Int {
-        // The placed letter could be 'O' (first or last) or 'S' (middle) in OSO
         let placedLetter = board[row][column].cell
         var osoFound = 0
 
-        // Check if the placed letter is 'O' and might be the first letter of OSO
-        if placedLetter == .o {
-            // Forward direction
-            if isValidCoordinate(row + dRow, column + dCol) &&
-               isValidCoordinate(row + 2 * dRow, column + 2 * dCol) &&
-               board[row + dRow][column + dCol].cell == .s &&
-               board[row + 2 * dRow][column + 2 * dCol].cell == .o {
-                osoFound += 1
-                osoLines.append(OsoLineInfo(start: (row, column), end: (row + 2 * dRow, column + 2 * dCol), player: currentPlayer))
-            }
-            // Backward direction
-            if isValidCoordinate(row - dRow, column - dCol) &&
-               isValidCoordinate(row - 2 * dRow, column - 2 * dCol) &&
-               board[row - dRow][column - dCol].cell == .s &&
-               board[row - 2 * dRow][column - 2 * dCol].cell == .o {
-                osoFound += 1
-                osoLines.append(OsoLineInfo(start: (row, column), end: (row - 2 * dRow, column - 2 * dCol), player: currentPlayer))
-            }
-        }
-
-        // Check if the placed letter is 'S' and might be the middle letter of OSO
+        // 1. Check if placed letter is 'S' completing O-S-O
         if placedLetter == .s {
             if isValidCoordinate(row - dRow, column - dCol) &&
                isValidCoordinate(row + dRow, column + dCol) &&
                board[row - dRow][column - dCol].cell == .o &&
                board[row + dRow][column + dCol].cell == .o {
                 osoFound += 1
+                // Add line connecting the two 'O's
                 osoLines.append(OsoLineInfo(start: (row - dRow, column - dCol), end: (row + dRow, column + dCol), player: currentPlayer))
             }
         }
+
+        // 2. Check if placed letter is 'O'
+        if placedLetter == .o {
+            // a) Check if it's the START of an O-S-O (O S O ->)
+            if isValidCoordinate(row + dRow, column + dCol) &&
+               isValidCoordinate(row + 2 * dRow, column + 2 * dCol) &&
+               board[row + dRow][column + dCol].cell == .s &&
+               board[row + 2 * dRow][column + 2 * dCol].cell == .o {
+                osoFound += 1
+                // Add line from placed 'O' to the end 'O'
+                osoLines.append(OsoLineInfo(start: (row, column), end: (row + 2 * dRow, column + 2 * dCol), player: currentPlayer))
+            }
+            // b) Check if it's the END of an O-S-O (<- O S O)
+            if isValidCoordinate(row - dRow, column - dCol) &&
+               isValidCoordinate(row - 2 * dRow, column - 2 * dCol) &&
+               board[row - dRow][column - dCol].cell == .s &&
+               board[row - 2 * dRow][column - 2 * dCol].cell == .o {
+                osoFound += 1
+                // Add line from the start 'O' to the placed 'O'
+                osoLines.append(OsoLineInfo(start: (row - 2 * dRow, column - 2 * dCol), end: (row, column), player: currentPlayer))
+            }
+        }
+
+        // Removed the redundant backward check for 'O' as the start - it was causing double counts.
+        // The 4 unique axes approach handles all cases correctly now.
 
         return osoFound
     }
 
     // Helper to check if coordinates are within board bounds
     private func isValidCoordinate(_ row: Int, _ column: Int) -> Bool {
-        return row >= 0 && row < GameModel.boardSize && column >= 0 && column < GameModel.boardSize
+        // Use the boardSize property
+        return row >= 0 && row < boardSize && column >= 0 && column < boardSize
     }
 
     // Determine the winner based on scores
@@ -176,18 +238,5 @@ class GameModel: ObservableObject {
         } else {
             winner = 0 // Tie
         }
-    }
-
-    // Reset the game
-    func resetGame() {
-        board = Array(repeating: Array(repeating: BoardCell(), count: GameModel.boardSize), count: GameModel.boardSize)
-        player1Score = 0
-        player2Score = 0
-        currentPlayer = 1
-        isGameOver = false
-        winner = 0
-        emptyCellsCount = GameModel.boardSize * GameModel.boardSize
-        lastPlacedCell = nil
-        osoLines = []
     }
 }
