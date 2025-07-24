@@ -64,6 +64,24 @@ struct AppColors {
     static let lineGlow = Color.white.opacity(0.7)
 }
 
+// Orientation detector
+struct OrientationDetector: ViewModifier {
+    @Binding var orientation: UIDeviceOrientation
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+                orientation = UIDevice.current.orientation
+            }
+    }
+}
+
+extension View {
+    func detectOrientation(_ orientation: Binding<UIDeviceOrientation>) -> some View {
+        modifier(OrientationDetector(orientation: orientation))
+    }
+}
+
 struct GameView: View {
     @StateObject private var gameModel = GameModel()
     @EnvironmentObject var localizationManager: LocalizationManager
@@ -71,6 +89,7 @@ struct GameView: View {
     @State private var showNewGameAlert = false
     @State private var showingRules = false
     @State private var showingSettings = false
+    @State private var orientation: UIDeviceOrientation = UIDevice.current.orientation
 
     // Define full color arrays
     private let playerAccentColors = [AppColors.player1Accent, AppColors.player2Accent, AppColors.player3Accent, AppColors.player4Accent]
@@ -82,48 +101,106 @@ struct GameView: View {
         Array(repeating: GridItem(.flexible(), spacing: 1), count: gameModel.boardSize)
     }
 
+    // Check if device is in landscape
+    private var isLandscape: Bool {
+        orientation == .landscapeLeft || orientation == .landscapeRight
+    }
+
     var body: some View {
         ZStack {
             AppColors.background.ignoresSafeArea()
 
-            VStack(spacing: 10) {
-                titleHeader
-                    .padding(.bottom, 5)
-                playersHeader // Only Players 1 & 2
-
-                letterSelectionView
-                    .padding(.vertical, 10)
-
-                gameBoardView
-
-                // Footer for P3/Restart/P4
-                extraPlayersFooter
-                    .padding(.vertical, 10) // Give it some vertical padding
-
-                Spacer() // Pushes content up
+            if isLandscape {
+                landscapeLayout
+            } else {
+                portraitLayout
             }
-            .padding(.top) // Keep top padding for status bar area
-
-            gameOverOverlay
         }
         .ignoresSafeArea()
+        .detectOrientation($orientation)
         .sheet(isPresented: $showingRules) {
             RulesView()
                 .environmentObject(localizationManager)
-                .environmentObject(gameModel) // Pass model if RulesView needs it
+                .environmentObject(gameModel)
         }
         .sheet(isPresented: $showingSettings) {
              SettingsView(
-                // Pass necessary bindings/objects - simplified now
-                boardSize: $gameModel.boardSize, // Keep for init compatibility
+                boardSize: $gameModel.boardSize,
                 gameModel: gameModel,
                 onSave: {
-                    // onSave in SettingsView now calls gameModel.applySettings
                     print("Settings Saved Callback")
                 }
              )
              .environmentObject(localizationManager)
         }
+    }
+
+    // Portrait layout (original layout)
+    @ViewBuilder
+    private var portraitLayout: some View {
+        VStack(spacing: 10) {
+            titleHeader
+                .padding(.bottom, 5)
+            playersHeader
+
+            letterSelectionView
+                .padding(.vertical, 10)
+
+            gameBoardView
+
+            extraPlayersFooter
+                .padding(.vertical, 10)
+
+            Spacer()
+        }
+        .padding(.top)
+        .overlay(gameOverOverlay)
+    }
+
+    // Landscape layout (rotated layout)
+    @ViewBuilder
+    private var landscapeLayout: some View {
+        HStack(spacing: 0) {
+            // Left side - Game board (65% of screen width)
+            VStack {
+                Spacer()
+                gameBoardView
+                    .frame(maxHeight: UIScreen.main.bounds.height * 0.80)
+                    .aspectRatio(1, contentMode: .fit)
+                    .padding(.leading, 10)
+                    .padding(.top, 5)
+                    .padding(.bottom, 10)
+                Spacer()
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 30)
+
+            // Right side - Controls and info (35% of screen width)
+            VStack(spacing: 10) {
+                // Header at the top
+                titleHeader
+                    .padding(.bottom, 6)
+
+                // Letter selection in one line
+                letterSelectionView
+                    .padding(.vertical, 2)
+
+                // Players list vertically
+                playersListVertical
+                    .padding(.vertical, 6)
+
+                // Restart button
+                restartButtonView
+                    .padding(.vertical, 6)
+
+                Spacer()
+            }
+            .frame(width: UIScreen.main.bounds.width * 0.35)
+            .padding(.top, 30)
+            .padding(.trailing, 20)
+            .padding(.horizontal, 45)
+        }
+        .overlay(gameOverOverlay)
     }
 
     // Check if the cell is the last placed cell
@@ -139,7 +216,6 @@ struct GameView: View {
         HStack {
             // Settings Button (Leading)
             Button {
-                // SettingsView init now loads state from gameModel
                 showingSettings = true
             } label: {
                 Image(systemName: "gearshape.fill")
@@ -152,9 +228,10 @@ struct GameView: View {
             Spacer()
             // Add the title back
             Text(localized: "oso_game_title", localizationManager: localizationManager)
-                .font(.system(size: 36, weight: .heavy, design: .rounded))
+                .font(.system(size: isLandscape ? 24 : 36, weight: .heavy, design: .rounded))
                 .foregroundColor(.white)
-            Spacer() // Keep spacers to flank the Rules button
+                .rotationEffect(.degrees(isLandscape ? 0 : 0)) // Remove rotation for landscape
+            Spacer()
 
             // Rules Button (Trailing)
             Button {
@@ -168,9 +245,9 @@ struct GameView: View {
             .accessibilityLabel(localizationManager.localizedString(forKey: "show_rules_acc"))
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 45) // Reduced top padding
-        .padding(.bottom, 5) // Increased bottom padding to move content down
-        .background(playerAccentColors[gameModel.currentPlayer - 1]) // Use current player color
+        .padding(.top, isLandscape ? 0 : 45)
+        .padding(.bottom, 5)
+        .background(playerAccentColors[gameModel.currentPlayer - 1])
         .animation(.easeInOut, value: gameModel.currentPlayer)
     }
 
@@ -184,36 +261,68 @@ struct GameView: View {
                 score: gameModel.playerScores[0],
                 isActive: gameModel.currentPlayer == 1,
                 bgColor: playerBGColors[0],
-                accentColor: playerAccentColors[0]
+                accentColor: playerAccentColors[0],
+                isLandscape: isLandscape
             )
             Spacer()
             // Always show Player 2
             PlayerScoreView(
                 playerNumber: 2,
                 playerName: gameModel.playerNames[1],
-                // Ensure score array is accessed safely
                 score: gameModel.playerScores.count > 1 ? gameModel.playerScores[1] : 0,
                 isActive: gameModel.currentPlayer == 2,
                 bgColor: playerBGColors[1],
-                accentColor: playerAccentColors[1]
+                accentColor: playerAccentColors[1],
+                isLandscape: isLandscape
             )
         }
         .padding(.horizontal)
-        // Background removed, title bar shows current player color
+    }
+
+    @ViewBuilder
+    private var playersListVertical: some View {
+        VStack(spacing: 4) {
+            ForEach(0..<gameModel.numberOfPlayers, id: \.self) { index in
+                PlayerScoreViewVertical(
+                    playerNumber: index + 1,
+                    playerName: gameModel.playerNames[index],
+                    score: gameModel.playerScores[index],
+                    isActive: gameModel.currentPlayer == index + 1,
+                    bgColor: playerBGColors[index],
+                    accentColor: playerAccentColors[index]
+                )
+            }
+        }
     }
 
     @ViewBuilder
     private var letterSelectionView: some View {
         let currentAccentColor = playerAccentColors[gameModel.currentPlayer - 1]
-        HStack(spacing: 20) {
-            Text(localized: "select_letter_prompt", localizationManager: localizationManager)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundColor(AppColors.secondaryText)
 
-            LetterSelectionButton(letter: .o, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
-            LetterSelectionButton(letter: .s, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
+        if isLandscape {
+            // Horizontal layout for landscape
+            HStack(spacing: 8) {
+                Text(localized: "select_letter_prompt", localizationManager: localizationManager)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(AppColors.secondaryText)
+
+                LetterSelectionButton(letter: .o, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor, isLandscape: isLandscape)
+                LetterSelectionButton(letter: .s, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor, isLandscape: isLandscape)
+            }
+            .padding(.vertical, 2)
+        } else {
+            // Original vertical layout for portrait
+            HStack(spacing: 20) {
+                Text(localized: "select_letter_prompt", localizationManager: localizationManager)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(AppColors.secondaryText)
+                    .rotationEffect(.degrees(isLandscape ? 90 : 0))
+
+                LetterSelectionButton(letter: .o, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor, isLandscape: isLandscape)
+                LetterSelectionButton(letter: .s, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor, isLandscape: isLandscape)
+            }
+            .padding(.vertical, 5)
         }
-        .padding(.vertical, 5)
     }
 
     @ViewBuilder
@@ -264,21 +373,20 @@ struct GameView: View {
                     score: gameModel.playerScores.count > 2 ? gameModel.playerScores[2] : 0,
                     isActive: gameModel.currentPlayer == 3,
                     bgColor: playerBGColors[2],
-                    accentColor: playerAccentColors[2]
+                    accentColor: playerAccentColors[2],
+                    isLandscape: isLandscape
                 )
                 .opacity(1.0)
             } else {
-                 // Invisible placeholder to maintain layout balance
                  PlayerScoreView.placeholder
                  .opacity(0)
             }
 
-            Spacer() // Pushes P3 left and P4 right
+            Spacer()
 
-            // Restart Button in the Center
             restartButtonView
 
-            Spacer() // Pushes P3 left and P4 right
+            Spacer()
 
             // Player 4 Area
             if gameModel.numberOfPlayers > 3 {
@@ -288,11 +396,11 @@ struct GameView: View {
                     score: gameModel.playerScores.count > 3 ? gameModel.playerScores[3] : 0,
                     isActive: gameModel.currentPlayer == 4,
                     bgColor: playerBGColors[3],
-                    accentColor: playerAccentColors[3]
+                    accentColor: playerAccentColors[3],
+                    isLandscape: isLandscape
                 )
                  .opacity(1.0)
             } else {
-                 // Invisible placeholder
                  PlayerScoreView.placeholder
                  .opacity(0)
             }
@@ -313,8 +421,9 @@ struct GameView: View {
              UIImpactFeedbackGenerator(style: .medium).impactOccurred()
          }) {
              Image(systemName: "arrow.clockwise")
-                 .font(.system(size: 35, weight: .medium))
+                 .font(.system(size: isLandscape ? 25 : 35, weight: .medium))
                  .foregroundColor(AppColors.restartButton)
+                 .rotationEffect(.degrees(isLandscape ? 0 : 0)) // Remove rotation for landscape
          }
          .accessibilityLabel(localizationManager.localizedString(forKey: gameModel.isGameOver ? "new_game_acc" : "restart_game_acc"))
          .alert(localizationManager.localizedString(forKey: "restart_alert_title"), isPresented: $showNewGameAlert) {
@@ -330,13 +439,12 @@ struct GameView: View {
         if gameModel.isGameOver {
             GameOverView(
                 winners: gameModel.winners,
-                // Pass the full arrays
                 playerScores: gameModel.playerScores,
                 playerNames: gameModel.playerNames,
                 playerColors: playerAccentColors,
                 onNewGame: { gameModel.resetGame() }
             )
-            .environmentObject(localizationManager) // Pass manager down
+            .environmentObject(localizationManager)
             .transition(.opacity.animation(.easeInOut(duration: 0.5)))
         }
     }
@@ -352,6 +460,7 @@ struct PlayerScoreView: View {
     let isActive: Bool
     let bgColor: Color
     let accentColor: Color
+    let isLandscape: Bool
     @EnvironmentObject var localizationManager: LocalizationManager
 
     // Static placeholder view with same dimensions
@@ -359,13 +468,13 @@ struct PlayerScoreView: View {
         HStack(spacing: 8) {
              Circle().fill(Color.clear).frame(width: 12, height: 12)
              VStack(alignment: .leading, spacing: 2) {
-                 Text(" ").font(.system(size: 15)).lineLimit(1) // Placeholder text
-                 Text(" ").font(.system(size: 24)).lineLimit(1) // Placeholder text
+                 Text(" ").font(.system(size: 15)).lineLimit(1)
+                 Text(" ").font(.system(size: 24)).lineLimit(1)
              }
          }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .frame(height: 65) // Fixed height to match actual PlayerScoreView
+        .frame(height: 65)
         .background(Color.clear)
         .cornerRadius(12)
     }
@@ -383,20 +492,65 @@ struct PlayerScoreView: View {
                     .foregroundColor(AppColors.secondaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    .rotationEffect(.degrees(isLandscape ? 0 : 0)) // Remove rotation for landscape
 
                 Text("\(score)")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundColor(accentColor)
+                    .rotationEffect(.degrees(isLandscape ? 0 : 0)) // Remove rotation for landscape
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .frame(height: 65) // Fixed height for consistency
+        .frame(height: 65)
         .background(bgColor)
         .cornerRadius(12)
         .overlay(
             RoundedRectangle(cornerRadius: 12)
                 .stroke(isActive ? accentColor : Color.clear, lineWidth: 2.5)
+        )
+        .animation(.easeInOut(duration: 0.3), value: isActive)
+    }
+}
+
+// Vertical player score view for landscape layout
+struct PlayerScoreViewVertical: View {
+    let playerNumber: Int
+    let playerName: String
+    let score: Int
+    let isActive: Bool
+    let bgColor: Color
+    let accentColor: Color
+    @EnvironmentObject var localizationManager: LocalizationManager
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(accentColor)
+                .frame(width: 12, height: 12)
+                .shadow(color: isActive ? accentColor.opacity(0.6) : .clear, radius: 2, y: 1)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(playerName)
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundColor(AppColors.secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                Text("\(score)")
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundColor(accentColor)
+            }
+
+            Spacer()
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(bgColor)
+        .cornerRadius(8)
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(isActive ? accentColor : Color.clear, lineWidth: 1.5)
         )
         .animation(.easeInOut(duration: 0.3), value: isActive)
     }
@@ -432,7 +586,6 @@ struct CellView: View {
             .onTapGesture {
                 guard boardCell.cell == .empty else { return }
                 onTap()
-                // Tap animation
                 withAnimation(.spring(response: 0.2, dampingFraction: 0.6)) { isPressed = true }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                     withAnimation(.spring()) { isPressed = false }
@@ -448,6 +601,7 @@ struct LetterSelectionButton: View {
     let letter: Cell
     @Binding var selectedLetter: Cell
     let playerAccentColor: Color
+    let isLandscape: Bool
     @EnvironmentObject var localizationManager: LocalizationManager
 
     var body: some View {
@@ -455,18 +609,18 @@ struct LetterSelectionButton: View {
 
         Button(action: { selectedLetter = letter }) {
             Text(letter.rawValue)
-                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .font(.system(size: isLandscape ? 22 : 26, weight: .bold, design: .rounded))
                 .foregroundColor(playerAccentColor)
-                .frame(width: 50, height: 50)
+                .frame(width: isLandscape ? 40 : 50, height: isLandscape ? 40 : 50)
                 .background(isSelected ? playerAccentColor.opacity(0.15) : AppColors.letterSelectionBG)
-                .cornerRadius(10)
+                .cornerRadius(8)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(isSelected ? playerAccentColor : AppColors.letterDeselectedBorder, lineWidth: 2.5)
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(isSelected ? playerAccentColor : AppColors.letterDeselectedBorder, lineWidth: 2)
                 )
-                .shadow(color: isSelected ? playerAccentColor.opacity(0.3) : Color.black.opacity(0.08), radius: 5, y: 2)
+                .shadow(color: isSelected ? playerAccentColor.opacity(0.3) : Color.black.opacity(0.08), radius: 4, y: 2)
+                .rotationEffect(.degrees(isLandscape ? 0 : 0)) // Remove rotation for landscape
         }
-        // Use the manager for accessibility label
         .accessibilityLabel(localizationManager.localizedString(forKey: letter == .o ? "select_letter_o_acc" : "select_letter_s_acc"))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .animation(.easeInOut(duration: 0.2), value: isSelected)
@@ -486,9 +640,8 @@ struct OsoLinesView: View {
                 let start = lineInfo.start
                 let end = lineInfo.end
                 let player = lineInfo.player
-                let color = (player > 0 && player <= playerColors.count) ? playerColors[player - 1] : Color.gray // Fallback color
+                let color = (player > 0 && player <= playerColors.count) ? playerColors[player - 1] : Color.gray
 
-                // Calculations remain the same
                 let cellWidth = geometry.size.width / CGFloat(boardSize)
                 let cellHeight = geometry.size.height / CGFloat(boardSize)
                 let startX = (CGFloat(start.col) + 0.5) * cellWidth
