@@ -77,6 +77,18 @@ struct GameView: View {
     private let playerBGColors = [AppColors.player1BG, AppColors.player2BG, AppColors.player3BG, AppColors.player4BG]
     private let gridBorderColor = AppColors.gridBorder
 
+    // --- NUEVO: Cálculo del ancho máximo para los nombres de jugadores ---
+    private var maxPlayerNameWidth: CGFloat {
+        let maxName = gameModel.playerNames.prefix(gameModel.numberOfPlayers).max(by: { $1.count > $0.count }) ?? ""
+        // Usar la misma fuente que PlayerScoreView
+        let font = UIFont.systemFont(ofSize: 15, weight: .medium)
+        let attributes = [NSAttributedString.Key.font: font]
+        let size = (maxName as NSString).size(withAttributes: attributes)
+        // Padding visual extra (horizontal): 8 + 8 = 16
+        // Máximo permitido: 90 (ajustable según diseño y pantalla)
+        return min(size.width + 16, 90)
+    }
+
     // Columns for LazyVGrid
     private var columns: [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: 1), count: gameModel.boardSize)
@@ -176,26 +188,27 @@ struct GameView: View {
 
     @ViewBuilder
     private var playersHeader: some View {
-         HStack {
-             // Always show Player 1
+        HStack {
+            // Always show Player 1
             PlayerScoreView(
                 playerNumber: 1,
                 playerName: gameModel.playerNames[0],
                 score: gameModel.playerScores[0],
                 isActive: gameModel.currentPlayer == 1,
                 bgColor: playerBGColors[0],
-                accentColor: playerAccentColors[0]
+                accentColor: playerAccentColors[0],
+                nameFieldWidth: maxPlayerNameWidth
             )
             Spacer()
             // Always show Player 2
             PlayerScoreView(
                 playerNumber: 2,
                 playerName: gameModel.playerNames[1],
-                // Ensure score array is accessed safely
                 score: gameModel.playerScores.count > 1 ? gameModel.playerScores[1] : 0,
                 isActive: gameModel.currentPlayer == 2,
                 bgColor: playerBGColors[1],
-                accentColor: playerAccentColors[1]
+                accentColor: playerAccentColors[1],
+                nameFieldWidth: maxPlayerNameWidth
             )
         }
         .padding(.horizontal)
@@ -264,12 +277,13 @@ struct GameView: View {
                     score: gameModel.playerScores.count > 2 ? gameModel.playerScores[2] : 0,
                     isActive: gameModel.currentPlayer == 3,
                     bgColor: playerBGColors[2],
-                    accentColor: playerAccentColors[2]
+                    accentColor: playerAccentColors[2],
+                    nameFieldWidth: maxPlayerNameWidth
                 )
                 .opacity(1.0)
             } else {
                  // Invisible placeholder to maintain layout balance
-                 PlayerScoreView.placeholder
+                 PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
                  .opacity(0)
             }
 
@@ -288,12 +302,13 @@ struct GameView: View {
                     score: gameModel.playerScores.count > 3 ? gameModel.playerScores[3] : 0,
                     isActive: gameModel.currentPlayer == 4,
                     bgColor: playerBGColors[3],
-                    accentColor: playerAccentColors[3]
+                    accentColor: playerAccentColors[3],
+                    nameFieldWidth: maxPlayerNameWidth
                 )
                  .opacity(1.0)
             } else {
                  // Invisible placeholder
-                 PlayerScoreView.placeholder
+                 PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
                  .opacity(0)
             }
         }
@@ -352,20 +367,22 @@ struct PlayerScoreView: View {
     let isActive: Bool
     let bgColor: Color
     let accentColor: Color
+    let nameFieldWidth: CGFloat // Added this parameter
     @EnvironmentObject var localizationManager: LocalizationManager
 
     // Static placeholder view with same dimensions
-    static var placeholder: some View {
+    static func placeholder(nameFieldWidth: CGFloat = 90) -> some View {
         HStack(spacing: 8) {
              Circle().fill(Color.clear).frame(width: 12, height: 12)
              VStack(alignment: .leading, spacing: 2) {
-                 Text(" ").font(.system(size: 15)).lineLimit(1) // Placeholder text
-                 Text(" ").font(.system(size: 24)).lineLimit(1) // Placeholder text
+                 Text(" ").font(.system(size: 15)).lineLimit(1)
+                     .frame(maxWidth: nameFieldWidth)
+                 Text(" ").font(.system(size: 24)).lineLimit(1)
              }
          }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .frame(height: 65) // Fixed height to match actual PlayerScoreView
+        .frame(height: 65)
         .background(Color.clear)
         .cornerRadius(12)
     }
@@ -383,6 +400,7 @@ struct PlayerScoreView: View {
                     .foregroundColor(AppColors.secondaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    .frame(maxWidth: nameFieldWidth) // Apply the width
 
                 Text("\(score)")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
@@ -391,7 +409,7 @@ struct PlayerScoreView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .frame(height: 65) // Fixed height for consistency
+        .frame(height: 65)
         .background(bgColor)
         .cornerRadius(12)
         .overlay(
