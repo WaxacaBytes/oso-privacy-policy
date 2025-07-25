@@ -67,48 +67,20 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
 
-                // Eliminar la sección de número de jugadores
-                // Section(localizationManager.localizedString(forKey: "Number of Players")) { // Add localization key if needed
-                //     Stepper("\(tempNumberOfPlayers) Players", value: $tempNumberOfPlayers, in: numberOfPlayersRange)
-                // }
+                Section(localizationManager.localizedString(forKey: "Number of Players")) { // Add localization key if needed
+                    Stepper("\(tempNumberOfPlayers) Players", value: $tempNumberOfPlayers, in: numberOfPlayersRange)
+                }
 
                 Section(localizationManager.localizedString(forKey: "settings_section_board_size")) {
                     Stepper(localizationManager.localizedString(forKey: "settings_stepper_size_format", arguments: tempBoardSize, tempBoardSize), value: $tempBoardSize, in: boardSizeRange)
                 }
 
                 Section(localizationManager.localizedString(forKey: "settings_section_player_names")) {
-                    // Mostrar los nombres de los jugadores con botón de eliminar
+                    // Dynamically show TextFields based on tempNumberOfPlayers
                     ForEach(0..<tempNumberOfPlayers, id: \.self) { index in
-                        HStack {
-                            TextField("Player \(index + 1) Name", text: $tempPlayerNames[index])
-                                .textContentType(.nickname)
-                            // Botón eliminar, solo si hay más de 2 jugadores
-                            if tempNumberOfPlayers > 2 {
-                                Button(action: {
-                                    tempPlayerNames.remove(at: index)
-                                    tempNumberOfPlayers -= 1
-                                }) {
-                                    Image(systemName: "minus")
-                                        .foregroundColor(.secondary)
-                                }
-                            }
-                        }
-                    }
-                    // Botón agregar, solo si hay menos de 4 jugadores
-                    if tempNumberOfPlayers < 4 {
-                        Button(action: {
-                            let nextNumber = tempNumberOfPlayers + 1
-                            let language = localizationManager.currentLanguage
-                            let suggestedName = language == "es" ? "Jugador \(nextNumber)" : "Player \(nextNumber)"
-                            tempPlayerNames.insert(suggestedName, at: tempPlayerNames.count)
-                            tempNumberOfPlayers += 1
-                        }) {
-                            HStack {
-                                Image(systemName: "plus.circle.fill")
-                                Text(localizationManager.currentLanguage == "es" ? "Agregar jugador" : "Add player")
-                            }
-                        }
-                        .buttonStyle(BorderlessButtonStyle())
+                         // Use index to access the correct element in tempPlayerNames
+                         TextField("Player \(index + 1) Name", text: $tempPlayerNames[index])
+                            .textContentType(.nickname)
                     }
                 }
             }
