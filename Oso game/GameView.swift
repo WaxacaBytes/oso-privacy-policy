@@ -69,6 +69,7 @@ struct GameView: View {
     @EnvironmentObject var localizationManager: LocalizationManager
     @State private var selectedLetter: Cell = .o
     @State private var showNewGameAlert = false
+    @State private var restartButtonPressed = false
     @State private var showingRules = false
     @State private var showingSettings = false
 
@@ -168,8 +169,7 @@ struct GameView: View {
             .accessibilityLabel(localizationManager.localizedString(forKey: "show_rules_acc"))
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 45) // Reduced top padding
-        .padding(.bottom, 5) // Increased bottom padding to move content down
+        .padding(.vertical, 30) // Reduced padding slightly
         .background(playerAccentColors[gameModel.currentPlayer - 1]) // Use current player color
         .animation(.easeInOut, value: gameModel.currentPlayer)
     }
@@ -201,6 +201,19 @@ struct GameView: View {
         .padding(.horizontal)
         // Background removed, title bar shows current player color
     }
+
+    /* Removed turnIndicatorView
+    @ViewBuilder
+    private var turnIndicatorView: some View {
+        // Ensure playerNames array is accessed safely
+        let currentPlayerName = gameModel.currentPlayer > 0 && gameModel.currentPlayer <= gameModel.playerNames.count ? gameModel.playerNames[gameModel.currentPlayer - 1] : "Player"
+        Text(localized: "players_turn_format", arguments: [currentPlayerName], localizationManager: localizationManager)
+            .font(.system(size: 18, weight: .semibold, design: .rounded))
+            .foregroundColor(playerAccentColors[gameModel.currentPlayer - 1])
+            .padding(.bottom, 5) // Add some space below turn indicator
+            .animation(.easeInOut(duration: 0.4), value: gameModel.currentPlayer)
+    }
+    */
 
     @ViewBuilder
     private var letterSelectionView: some View {
