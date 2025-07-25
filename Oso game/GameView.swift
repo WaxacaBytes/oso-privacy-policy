@@ -297,7 +297,8 @@ struct GameView: View {
                  .opacity(0)
             }
         }
-        .padding(.horizontal)
+        // Removed fixed height, let content determine height
+        // Removed opacity on the whole HStack
         .animation(.easeInOut, value: gameModel.numberOfPlayers)
     }
 
@@ -365,9 +366,12 @@ struct PlayerScoreView: View {
          }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .frame(height: 65) // Fixed height to match actual PlayerScoreView
         .background(Color.clear)
         .cornerRadius(12)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.clear, lineWidth: 2.5)
+        )
     }
 
     var body: some View {
@@ -391,7 +395,6 @@ struct PlayerScoreView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .frame(height: 65) // Fixed height for consistency
         .background(bgColor)
         .cornerRadius(12)
         .overlay(
