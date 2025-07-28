@@ -69,14 +69,26 @@ struct GameView: View {
     @EnvironmentObject var localizationManager: LocalizationManager
     @State private var selectedLetter: Cell = .o
     @State private var showNewGameAlert = false
-    @State private var restartButtonPressed = false
     @State private var showingRules = false
     @State private var showingSettings = false
+    @State private var orientation = UIDevice.current.orientation
 
     // Define full color arrays
     private let playerAccentColors = [AppColors.player1Accent, AppColors.player2Accent, AppColors.player3Accent, AppColors.player4Accent]
     private let playerBGColors = [AppColors.player1BG, AppColors.player2BG, AppColors.player3BG, AppColors.player4BG]
     private let gridBorderColor = AppColors.gridBorder
+
+    // --- NUEVO: Cálculo del ancho máximo para los nombres de jugadores ---
+    private var maxPlayerNameWidth: CGFloat {
+        let maxName = gameModel.playerNames.prefix(gameModel.numberOfPlayers).max(by: { $1.count > $0.count }) ?? ""
+        // Usar la misma fuente que PlayerScoreView
+        let font = UIFont.systemFont(ofSize: 15, weight: .medium)
+        let attributes = [NSAttributedString.Key.font: font]
+        let size = (maxName as NSString).size(withAttributes: attributes)
+        // Padding visual extra (horizontal): 8 + 8 = 16
+        // Máximo permitido: 90 (ajustable según diseño y pantalla)
+        return min(size.width + 16, 90)
+    }
 
     // Columns for LazyVGrid
     private var columns: [GridItem] {
@@ -87,27 +99,24 @@ struct GameView: View {
         ZStack {
             AppColors.background.ignoresSafeArea()
 
-            VStack(spacing: 10) {
-                titleHeader
-                    .padding(.bottom, 5)
-                playersHeader // Only Players 1 & 2
-
-                letterSelectionView
-                    .padding(.vertical, 10)
-
-                gameBoardView
-
-                // Footer for P3/Restart/P4
-                extraPlayersFooter
-                    .padding(.vertical, 10) // Give it some vertical padding
-
-                Spacer() // Pushes content up
+            // iPad specific layout
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                if orientation.isLandscape {
+                    iPadLandscapeLayout
+                } else {
+                    iPadPortraitLayout
+                }
+            } else {
+                // iPhone layout (existing)
+                iPhoneLayout
             }
-            .padding(.top) // Keep top padding for status bar area
 
             gameOverOverlay
         }
         .ignoresSafeArea()
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+            orientation = UIDevice.current.orientation
+        }
         .sheet(isPresented: $showingRules) {
             RulesView()
                 .environmentObject(localizationManager)
@@ -169,62 +178,53 @@ struct GameView: View {
             .accessibilityLabel(localizationManager.localizedString(forKey: "show_rules_acc"))
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 30) // Reduced padding slightly
+        .padding(.top, 45) // Reduced top padding
+        .padding(.bottom, 5) // Increased bottom padding to move content down
         .background(playerAccentColors[gameModel.currentPlayer - 1]) // Use current player color
         .animation(.easeInOut, value: gameModel.currentPlayer)
     }
 
     @ViewBuilder
     private var playersHeader: some View {
-         HStack {
-             // Always show Player 1
+        HStack {
+            // Always show Player 1
             PlayerScoreView(
                 playerNumber: 1,
                 playerName: gameModel.playerNames[0],
                 score: gameModel.playerScores[0],
                 isActive: gameModel.currentPlayer == 1,
                 bgColor: playerBGColors[0],
-                accentColor: playerAccentColors[0]
+                accentColor: playerAccentColors[0],
+                nameFieldWidth: maxPlayerNameWidth
             )
             Spacer()
             // Always show Player 2
             PlayerScoreView(
                 playerNumber: 2,
                 playerName: gameModel.playerNames[1],
-                // Ensure score array is accessed safely
                 score: gameModel.playerScores.count > 1 ? gameModel.playerScores[1] : 0,
                 isActive: gameModel.currentPlayer == 2,
                 bgColor: playerBGColors[1],
-                accentColor: playerAccentColors[1]
+                accentColor: playerAccentColors[1],
+                nameFieldWidth: maxPlayerNameWidth
             )
         }
         .padding(.horizontal)
         // Background removed, title bar shows current player color
     }
 
-    /* Removed turnIndicatorView
-    @ViewBuilder
-    private var turnIndicatorView: some View {
-        // Ensure playerNames array is accessed safely
-        let currentPlayerName = gameModel.currentPlayer > 0 && gameModel.currentPlayer <= gameModel.playerNames.count ? gameModel.playerNames[gameModel.currentPlayer - 1] : "Player"
-        Text(localized: "players_turn_format", arguments: [currentPlayerName], localizationManager: localizationManager)
-            .font(.system(size: 18, weight: .semibold, design: .rounded))
-            .foregroundColor(playerAccentColors[gameModel.currentPlayer - 1])
-            .padding(.bottom, 5) // Add some space below turn indicator
-            .animation(.easeInOut(duration: 0.4), value: gameModel.currentPlayer)
-    }
-    */
-
     @ViewBuilder
     private var letterSelectionView: some View {
         let currentAccentColor = playerAccentColors[gameModel.currentPlayer - 1]
-        HStack(spacing: 20) {
+        VStack(spacing: 8) {
             Text(localized: "select_letter_prompt", localizationManager: localizationManager)
                 .font(.system(size: 16, weight: .medium))
                 .foregroundColor(AppColors.secondaryText)
-
-            LetterSelectionButton(letter: .o, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
-            LetterSelectionButton(letter: .s, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 20) {
+                LetterSelectionButton(letter: .o, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
+                LetterSelectionButton(letter: .s, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
+            }
         }
         .padding(.vertical, 5)
     }
@@ -277,12 +277,13 @@ struct GameView: View {
                     score: gameModel.playerScores.count > 2 ? gameModel.playerScores[2] : 0,
                     isActive: gameModel.currentPlayer == 3,
                     bgColor: playerBGColors[2],
-                    accentColor: playerAccentColors[2]
+                    accentColor: playerAccentColors[2],
+                    nameFieldWidth: maxPlayerNameWidth
                 )
                 .opacity(1.0)
             } else {
                  // Invisible placeholder to maintain layout balance
-                 PlayerScoreView.placeholder
+                 PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
                  .opacity(0)
             }
 
@@ -301,17 +302,17 @@ struct GameView: View {
                     score: gameModel.playerScores.count > 3 ? gameModel.playerScores[3] : 0,
                     isActive: gameModel.currentPlayer == 4,
                     bgColor: playerBGColors[3],
-                    accentColor: playerAccentColors[3]
+                    accentColor: playerAccentColors[3],
+                    nameFieldWidth: maxPlayerNameWidth
                 )
                  .opacity(1.0)
             } else {
                  // Invisible placeholder
-                 PlayerScoreView.placeholder
+                 PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
                  .opacity(0)
             }
         }
-        // Removed fixed height, let content determine height
-        // Removed opacity on the whole HStack
+        .padding(.horizontal)
         .animation(.easeInOut, value: gameModel.numberOfPlayers)
     }
 
@@ -354,6 +355,341 @@ struct GameView: View {
             .transition(.opacity.animation(.easeInOut(duration: 0.5)))
         }
     }
+
+    // MARK: - iPad Specific Layout
+    @ViewBuilder
+    private var iPadLayout: some View {
+        VStack(spacing: 15) {
+            // Top row: Player 1, Letter Selection, Player 2
+            HStack(spacing: 20) {
+                // Player 1
+                PlayerScoreView(
+                    playerNumber: 1,
+                    playerName: gameModel.playerNames[0],
+                    score: gameModel.playerScores[0],
+                    isActive: gameModel.currentPlayer == 1,
+                    bgColor: playerBGColors[0],
+                    accentColor: playerAccentColors[0],
+                    nameFieldWidth: maxPlayerNameWidth
+                )
+
+                Spacer()
+
+                // Letter Selection in the center
+                iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors)
+
+                Spacer()
+
+                // Player 2
+                PlayerScoreView(
+                    playerNumber: 2,
+                    playerName: gameModel.playerNames[1],
+                    score: gameModel.playerScores.count > 1 ? gameModel.playerScores[1] : 0,
+                    isActive: gameModel.currentPlayer == 2,
+                    bgColor: playerBGColors[1],
+                    accentColor: playerAccentColors[1],
+                    nameFieldWidth: maxPlayerNameWidth
+                )
+            }
+            .padding(.horizontal)
+
+            // Game Board
+            gameBoardView
+
+            // Bottom row: Player 3, Restart Button, Player 4
+            HStack(spacing: 20) {
+                // Player 3
+                if gameModel.numberOfPlayers > 2 {
+                    PlayerScoreView(
+                        playerNumber: 3,
+                        playerName: gameModel.playerNames[2],
+                        score: gameModel.playerScores.count > 2 ? gameModel.playerScores[2] : 0,
+                        isActive: gameModel.currentPlayer == 3,
+                        bgColor: playerBGColors[2],
+                        accentColor: playerAccentColors[2],
+                        nameFieldWidth: maxPlayerNameWidth
+                    )
+                    .opacity(1.0)
+                } else {
+                    PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
+                        .opacity(0)
+                }
+
+                Spacer()
+
+                // Restart Button
+                restartButtonView
+
+                Spacer()
+
+                // Player 4
+                if gameModel.numberOfPlayers > 3 {
+                    PlayerScoreView(
+                        playerNumber: 4,
+                        playerName: gameModel.playerNames[3],
+                        score: gameModel.playerScores.count > 3 ? gameModel.playerScores[3] : 0,
+                        isActive: gameModel.currentPlayer == 4,
+                        bgColor: playerBGColors[3],
+                        accentColor: playerAccentColors[3],
+                        nameFieldWidth: maxPlayerNameWidth
+                    )
+                    .opacity(1.0)
+                } else {
+                    PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
+                        .opacity(0)
+                }
+            }
+            .padding(.horizontal)
+            .animation(.easeInOut, value: gameModel.numberOfPlayers)
+        }
+    }
+
+    // MARK: - iPhone Layout (existing)
+    @ViewBuilder
+    private var iPhoneLayout: some View {
+        VStack(spacing: 10) {
+            titleHeader
+                .padding(.bottom, 5)
+            playersHeader // Only Players 1 & 2
+
+            letterSelectionView
+                .padding(.vertical, 10)
+
+            gameBoardView
+
+            // Footer for P3/Restart/P4
+            extraPlayersFooter
+                .padding(.vertical, 10) // Give it some vertical padding
+
+            Spacer() // Pushes content up
+        }
+        .padding(.top) // Keep top padding for status bar area
+    }
+
+    // MARK: - iPad Portrait Layout (existing iPad layout)
+    @ViewBuilder
+    private var iPadPortraitLayout: some View {
+        VStack(spacing: 15) {
+            titleHeader
+                .padding(.bottom, 5)
+
+            // Top row: Player 1, Letter Selection, Player 2
+            HStack(spacing: 20) {
+                // Player 1
+                PlayerScoreView(
+                    playerNumber: 1,
+                    playerName: gameModel.playerNames[0],
+                    score: gameModel.playerScores[0],
+                    isActive: gameModel.currentPlayer == 1,
+                    bgColor: playerBGColors[0],
+                    accentColor: playerAccentColors[0],
+                    nameFieldWidth: maxPlayerNameWidth
+                )
+
+                Spacer()
+
+                // Letter Selection in the center
+                iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors)
+
+                Spacer()
+
+                // Player 2
+                PlayerScoreView(
+                    playerNumber: 2,
+                    playerName: gameModel.playerNames[1],
+                    score: gameModel.playerScores.count > 1 ? gameModel.playerScores[1] : 0,
+                    isActive: gameModel.currentPlayer == 2,
+                    bgColor: playerBGColors[1],
+                    accentColor: playerAccentColors[1],
+                    nameFieldWidth: maxPlayerNameWidth
+                )
+            }
+            .padding(.horizontal)
+
+            // Game Board
+            gameBoardView
+
+            // Bottom row: Player 3, Restart Button, Player 4
+            HStack(spacing: 20) {
+                // Player 3
+                if gameModel.numberOfPlayers > 2 {
+                    PlayerScoreView(
+                        playerNumber: 3,
+                        playerName: gameModel.playerNames[2],
+                        score: gameModel.playerScores.count > 2 ? gameModel.playerScores[2] : 0,
+                        isActive: gameModel.currentPlayer == 3,
+                        bgColor: playerBGColors[2],
+                        accentColor: playerAccentColors[2],
+                        nameFieldWidth: maxPlayerNameWidth
+                    )
+                    .opacity(1.0)
+                } else {
+                    PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
+                        .opacity(0)
+                }
+
+                Spacer()
+
+                // Restart Button
+                restartButtonView
+
+                Spacer()
+
+                // Player 4
+                if gameModel.numberOfPlayers > 3 {
+                    PlayerScoreView(
+                        playerNumber: 4,
+                        playerName: gameModel.playerNames[3],
+                        score: gameModel.playerScores.count > 3 ? gameModel.playerScores[3] : 0,
+                        isActive: gameModel.currentPlayer == 4,
+                        bgColor: playerBGColors[3],
+                        accentColor: playerAccentColors[3],
+                        nameFieldWidth: maxPlayerNameWidth
+                    )
+                    .opacity(1.0)
+                } else {
+                    PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
+                        .opacity(0)
+                }
+            }
+            .padding(.horizontal)
+            .animation(.easeInOut, value: gameModel.numberOfPlayers)
+        }
+        .padding(.top) // Keep top padding for status bar area
+    }
+
+    // MARK: - iPad Landscape Layout (new)
+    @ViewBuilder
+    private var iPadLandscapeLayout: some View {
+        HStack(spacing: 0) {
+            // Side Panel (25% width)
+            VStack(spacing: 20) {
+                // Header with title and current player color
+                iPadLandscapeHeader
+
+                // Letter Selection
+                iPadLandscapeLetterSelection
+
+                // Players List
+                iPadLandscapePlayersList
+
+                Spacer()
+
+                // Restart Button
+                iPadLandscapeRestartButton
+
+                Spacer()
+            }
+            .frame(width: UIScreen.main.bounds.width * 0.25)
+            .background(Color.white.opacity(0.95))
+            .cornerRadius(16)
+            .shadow(color: Color.black.opacity(0.1), radius: 10, y: 5)
+
+            // Game Board (75% width)
+            VStack {
+                Spacer()
+                gameBoardView
+                    .frame(maxWidth: UIScreen.main.bounds.width * 0.65, maxHeight: UIScreen.main.bounds.height * 0.8)
+                Spacer()
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(10) // Margin of 10 around entire view
+    }
+
+    // MARK: - iPad Landscape Components
+    @ViewBuilder
+    private var iPadLandscapeHeader: some View {
+        VStack(spacing: 8) {
+            Text(localized: "oso_game_title", localizationManager: localizationManager)
+                .font(.system(size: 32, weight: .heavy, design: .rounded))
+                .foregroundColor(.white)
+
+            HStack {
+                Button {
+                    showingSettings = true
+                } label: {
+                    Image(systemName: "gearshape.fill")
+                        .font(.title3)
+                        .foregroundColor(.white.opacity(0.8))
+                }
+                .accessibilityLabel(localizationManager.localizedString(forKey: "game_settings_acc"))
+
+                Spacer()
+
+                Button {
+                    showingRules = true
+                } label: {
+                    Image(systemName: "questionmark.circle.fill")
+                        .font(.title3)
+                        .foregroundColor(.white.opacity(0.8))
+                }
+                .accessibilityLabel(localizationManager.localizedString(forKey: "show_rules_acc"))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(playerAccentColors[gameModel.currentPlayer - 1])
+        .cornerRadius(12)
+        .animation(.easeInOut, value: gameModel.currentPlayer)
+    }
+
+        @ViewBuilder
+    private var iPadLandscapeLetterSelection: some View {
+        iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors)
+            .padding(.horizontal, 16)
+    }
+
+    @ViewBuilder
+    private var iPadLandscapePlayersList: some View {
+        VStack(spacing: 8) {
+            ForEach(0..<gameModel.numberOfPlayers, id: \.self) { index in
+                iPadLandscapePlayerRow(
+                    playerNumber: index + 1,
+                    playerName: gameModel.playerNames[index],
+                    score: gameModel.playerScores[index],
+                    isActive: gameModel.currentPlayer == index + 1,
+                    bgColor: playerBGColors[index],
+                    accentColor: playerAccentColors[index]
+                )
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    @ViewBuilder
+    private var iPadLandscapeRestartButton: some View {
+        Button(action: {
+             if gameModel.isGameOver {
+                 gameModel.resetGame()
+             } else {
+                 showNewGameAlert = true
+             }
+             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+         }) {
+             VStack(spacing: 8) {
+                 Image(systemName: "arrow.clockwise")
+                     .font(.system(size: 28, weight: .medium))
+                     .foregroundColor(AppColors.restartButton)
+
+                 Text(localizationManager.localizedString(forKey: gameModel.isGameOver ? "new_game_acc" : "restart_game_acc"))
+                     .font(.system(size: 12, weight: .medium))
+                     .foregroundColor(AppColors.secondaryText)
+             }
+             .padding(.vertical, 12)
+             .frame(maxWidth: .infinity)
+             .background(AppColors.letterSelectionBG)
+             .cornerRadius(12)
+             .shadow(color: Color.black.opacity(0.05), radius: 4, y: 2)
+         }
+         .padding(.horizontal, 16)
+         .alert(localizationManager.localizedString(forKey: "restart_alert_title"), isPresented: $showNewGameAlert) {
+             Button(localizationManager.localizedString(forKey: "restart_alert_button"), role: .destructive) { gameModel.resetGame() }
+             Button(localizationManager.localizedString(forKey: "cancel"), role: .cancel) { }
+         } message: {
+             Text(localized: "restart_alert_message", localizationManager: localizationManager)
+         }
+    }
 }
 
 // MARK: - Supporting Views
@@ -366,25 +702,24 @@ struct PlayerScoreView: View {
     let isActive: Bool
     let bgColor: Color
     let accentColor: Color
+    let nameFieldWidth: CGFloat // Added this parameter
     @EnvironmentObject var localizationManager: LocalizationManager
 
     // Static placeholder view with same dimensions
-    static var placeholder: some View {
+    static func placeholder(nameFieldWidth: CGFloat = 90) -> some View {
         HStack(spacing: 8) {
              Circle().fill(Color.clear).frame(width: 12, height: 12)
              VStack(alignment: .leading, spacing: 2) {
-                 Text(" ").font(.system(size: 15)).lineLimit(1) // Placeholder text
-                 Text(" ").font(.system(size: 24)).lineLimit(1) // Placeholder text
+                 Text(" ").font(.system(size: 15)).lineLimit(1)
+                     .frame(maxWidth: nameFieldWidth)
+                 Text(" ").font(.system(size: 24)).lineLimit(1)
              }
          }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        .frame(height: 65)
         .background(Color.clear)
         .cornerRadius(12)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.clear, lineWidth: 2.5)
-        )
     }
 
     var body: some View {
@@ -400,6 +735,7 @@ struct PlayerScoreView: View {
                     .foregroundColor(AppColors.secondaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    .frame(maxWidth: nameFieldWidth) // Apply the width
 
                 Text("\(score)")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
@@ -408,6 +744,7 @@ struct PlayerScoreView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        .frame(height: 65)
         .background(bgColor)
         .cornerRadius(12)
         .overlay(
@@ -665,6 +1002,81 @@ struct RulesView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - iPad Letter Selection View
+struct iPadLetterSelectionView: View {
+    @Binding var selectedLetter: Cell
+    let currentPlayer: Int
+    let playerAccentColors: [Color]
+    @EnvironmentObject var localizationManager: LocalizationManager
+
+    private var currentAccentColor: Color {
+        guard currentPlayer > 0 && currentPlayer <= playerAccentColors.count else {
+            return AppColors.player1Accent
+        }
+        return playerAccentColors[currentPlayer - 1]
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(localized: "select_letter_prompt", localizationManager: localizationManager)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundColor(AppColors.secondaryText)
+                .multilineTextAlignment(.center)
+
+            HStack(spacing: 25) {
+                LetterSelectionButton(letter: .o, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
+                LetterSelectionButton(letter: .s, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 15)
+        .background(Color.white.opacity(0.8))
+        .cornerRadius(16)
+        .shadow(color: Color.black.opacity(0.05), radius: 8, y: 4)
+        .animation(.easeInOut(duration: 0.3), value: currentPlayer)
+    }
+}
+
+// MARK: - iPad Landscape Player Row (new)
+struct iPadLandscapePlayerRow: View {
+    let playerNumber: Int
+    let playerName: String
+    let score: Int
+    let isActive: Bool
+    let bgColor: Color
+    let accentColor: Color
+    @EnvironmentObject var localizationManager: LocalizationManager
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(accentColor)
+                .frame(width: 12, height: 12)
+                .shadow(color: isActive ? accentColor.opacity(0.6) : .clear, radius: 4, y: 1)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(playerName)
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundColor(AppColors.secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text("\(score)")
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundColor(accentColor)
+            }
+        }
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .background(bgColor)
+        .cornerRadius(12)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(isActive ? accentColor : Color.clear, lineWidth: 2.5)
+        )
+        .animation(.easeInOut(duration: 0.3), value: isActive)
     }
 }
 

@@ -55,5 +55,7 @@
 "settings_section_board_size" = "Tamaño del Tablero";
 "settings_stepper_size_format" = "%d x %d"; // %d es el tamaño del tablero
 "settings_section_player_names" = "Nombres de Jugadores";
+"settings_section_number_of_players" = "Número de Jugadores";
+"settings_stepper_players_format" = "%d Jugadores";
 "settings_textfield_player_1" = "Nombre Jugador 1";
 "settings_textfield_player_2" = "Nombre Jugador 2";
