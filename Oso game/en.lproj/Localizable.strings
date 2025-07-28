@@ -55,5 +55,7 @@
 "settings_section_board_size" = "Board Size";
 "settings_stepper_size_format" = "%d x %d"; // %d is board size
 "settings_section_player_names" = "Player Names";
+"settings_section_number_of_players" = "Number of Players";
+"settings_stepper_players_format" = "%d Players";
 "settings_textfield_player_1" = "Player 1 Name";
 "settings_textfield_player_2" = "Player 2 Name";

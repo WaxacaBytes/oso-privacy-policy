@@ -67,20 +67,34 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
 
-                Section(localizationManager.localizedString(forKey: "Number of Players")) { // Add localization key if needed
-                    Stepper("\(tempNumberOfPlayers) Players", value: $tempNumberOfPlayers, in: numberOfPlayersRange)
-                }
-
                 Section(localizationManager.localizedString(forKey: "settings_section_board_size")) {
                     Stepper(localizationManager.localizedString(forKey: "settings_stepper_size_format", arguments: tempBoardSize, tempBoardSize), value: $tempBoardSize, in: boardSizeRange)
+                }
+
+                Section(localizationManager.localizedString(forKey: "settings_section_number_of_players")) {
+                    Stepper(localizationManager.localizedString(forKey: "settings_stepper_players_format", arguments: tempNumberOfPlayers), value: $tempNumberOfPlayers, in: numberOfPlayersRange)
                 }
 
                 Section(localizationManager.localizedString(forKey: "settings_section_player_names")) {
                     // Dynamically show TextFields based on tempNumberOfPlayers
                     ForEach(0..<tempNumberOfPlayers, id: \.self) { index in
-                         // Use index to access the correct element in tempPlayerNames
-                         TextField("Player \(index + 1) Name", text: $tempPlayerNames[index])
-                            .textContentType(.nickname)
+                        HStack {
+                            // Use index to access the correct element in tempPlayerNames
+                            TextField("Player \(index + 1) Name", text: $tempPlayerNames[index])
+                                .textContentType(.nickname)
+
+                            // Clear button (x) to reset the player name
+                            if !tempPlayerNames[index].isEmpty {
+                                Button(action: {
+                                    tempPlayerNames[index] = ""
+                                }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundColor(.gray)
+                                        .font(.system(size: 16))
+                                }
+                                .buttonStyle(PlainButtonStyle())
+                            }
+                        }
                     }
                 }
             }
