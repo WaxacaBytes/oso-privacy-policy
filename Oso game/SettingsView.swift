@@ -30,6 +30,7 @@ struct SettingsView: View {
     @State private var tempNumberOfPlayers: Int
     // Ensure tempPlayerNames always has capacity for max players (e.g., 4)
     @State private var tempPlayerNames: [String]
+    @FocusState private var focusedField: Int?
 
     // Language manager from environment
     @EnvironmentObject var localizationManager: LocalizationManager
@@ -75,18 +76,20 @@ struct SettingsView: View {
                     Stepper(localizationManager.localizedString(forKey: "settings_stepper_players_format", arguments: tempNumberOfPlayers), value: $tempNumberOfPlayers, in: numberOfPlayersRange)
                 }
 
-                Section(localizationManager.localizedString(forKey: "settings_section_player_names")) {
+                                Section(localizationManager.localizedString(forKey: "settings_section_player_names")) {
                     // Dynamically show TextFields based on tempNumberOfPlayers
                     ForEach(0..<tempNumberOfPlayers, id: \.self) { index in
                         HStack {
                             // Use index to access the correct element in tempPlayerNames
                             TextField("Player \(index + 1) Name", text: $tempPlayerNames[index])
                                 .textContentType(.nickname)
+                                .focused($focusedField, equals: index)
 
                             // Clear button (x) to reset the player name
                             if !tempPlayerNames[index].isEmpty {
                                 Button(action: {
                                     tempPlayerNames[index] = ""
+                                    focusedField = index
                                 }) {
                                     Image(systemName: "xmark.circle.fill")
                                         .foregroundColor(.gray)
@@ -122,6 +125,10 @@ struct SettingsView: View {
                     }
                     .bold()
                 }
+            }
+            .onTapGesture {
+                // Hide keyboard when tapping outside text fields
+                focusedField = nil
             }
             // No .onAppear needed here as init handles state setup
         }
