@@ -376,7 +376,7 @@ struct GameView: View {
                 Spacer()
 
                 // Letter Selection in the center
-                iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors)
+                iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors, showBackground: true)
 
                 Spacer()
 
@@ -489,7 +489,7 @@ struct GameView: View {
                 Spacer()
 
                 // Letter Selection in the center
-                iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors)
+                iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors, showBackground: false)
 
                 Spacer()
 
@@ -636,7 +636,7 @@ struct GameView: View {
 
         @ViewBuilder
     private var iPadLandscapeLetterSelection: some View {
-        iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors)
+        iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors, showBackground: false)
             .padding(.horizontal, 16)
     }
 
@@ -667,20 +667,9 @@ struct GameView: View {
              }
              UIImpactFeedbackGenerator(style: .medium).impactOccurred()
          }) {
-             VStack(spacing: 8) {
-                 Image(systemName: "arrow.clockwise")
-                     .font(.system(size: 28, weight: .medium))
-                     .foregroundColor(AppColors.restartButton)
-
-                 Text(localizationManager.localizedString(forKey: gameModel.isGameOver ? "new_game_acc" : "restart_game_acc"))
-                     .font(.system(size: 12, weight: .medium))
-                     .foregroundColor(AppColors.secondaryText)
-             }
-             .padding(.vertical, 12)
-             .frame(maxWidth: .infinity)
-             .background(AppColors.letterSelectionBG)
-             .cornerRadius(12)
-             .shadow(color: Color.black.opacity(0.05), radius: 4, y: 2)
+             Image(systemName: "arrow.clockwise")
+                 .font(.system(size: 35, weight: .medium))
+                 .foregroundColor(AppColors.restartButton)
          }
          .padding(.horizontal, 16)
          .alert(localizationManager.localizedString(forKey: "restart_alert_title"), isPresented: $showNewGameAlert) {
@@ -1010,6 +999,7 @@ struct iPadLetterSelectionView: View {
     @Binding var selectedLetter: Cell
     let currentPlayer: Int
     let playerAccentColors: [Color]
+    let showBackground: Bool
     @EnvironmentObject var localizationManager: LocalizationManager
 
     private var currentAccentColor: Color {
@@ -1033,9 +1023,9 @@ struct iPadLetterSelectionView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 15)
-        .background(Color.white.opacity(0.8))
-        .cornerRadius(16)
-        .shadow(color: Color.black.opacity(0.05), radius: 8, y: 4)
+        .background(showBackground ? Color.white.opacity(0.8) : Color.clear)
+        .cornerRadius(showBackground ? 16 : 0)
+        .shadow(color: showBackground ? Color.black.opacity(0.05) : Color.clear, radius: showBackground ? 8 : 0, y: showBackground ? 4 : 0)
         .animation(.easeInOut(duration: 0.3), value: currentPlayer)
     }
 }
@@ -1057,17 +1047,19 @@ struct iPadLandscapePlayerRow: View {
                 .frame(width: 12, height: 12)
                 .shadow(color: isActive ? accentColor.opacity(0.6) : .clear, radius: 4, y: 1)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(playerName)
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .foregroundColor(AppColors.secondaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text("\(score)")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundColor(accentColor)
-            }
+            Text(playerName)
+                .font(.system(size: 18, weight: .medium, design: .rounded))
+                .foregroundColor(AppColors.secondaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Spacer()
+
+            Text("\(score)")
+                .font(.system(size: 24, weight: .bold, design: .rounded))
+                .foregroundColor(accentColor)
         }
+        .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity)
         .background(bgColor)
