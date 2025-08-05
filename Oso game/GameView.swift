@@ -162,7 +162,7 @@ struct GameView: View {
             Spacer()
             // Add the title back
             Text(localized: "oso_game_title", localizationManager: localizationManager)
-                .font(.system(size: 36, weight: .heavy, design: .rounded))
+                .font(.system(size: UIDevice.current.userInterfaceIdiom == .pad ? 24 : 36, weight: .heavy, design: .rounded))
                 .foregroundColor(.white)
             Spacer() // Keep spacers to flank the Rules button
 
@@ -178,8 +178,8 @@ struct GameView: View {
             .accessibilityLabel(localizationManager.localizedString(forKey: "show_rules_acc"))
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 45) // Reduced top padding
-        .padding(.bottom, 5) // Increased bottom padding to move content down
+        .padding(.top, UIDevice.current.userInterfaceIdiom == .pad ? 20 : 45) // Further reduced top padding for iPad
+        .padding(.bottom, UIDevice.current.userInterfaceIdiom == .pad ? 1 : 5) // Further reduced bottom padding for iPad
         .background(playerAccentColors[gameModel.currentPlayer - 1]) // Use current player color
         .animation(.easeInOut, value: gameModel.currentPlayer)
     }
@@ -195,7 +195,8 @@ struct GameView: View {
                 isActive: gameModel.currentPlayer == 1,
                 bgColor: playerBGColors[0],
                 accentColor: playerAccentColors[0],
-                nameFieldWidth: maxPlayerNameWidth
+                nameFieldWidth: maxPlayerNameWidth,
+                isCompact: false
             )
             Spacer()
             // Always show Player 2
@@ -206,7 +207,8 @@ struct GameView: View {
                 isActive: gameModel.currentPlayer == 2,
                 bgColor: playerBGColors[1],
                 accentColor: playerAccentColors[1],
-                nameFieldWidth: maxPlayerNameWidth
+                nameFieldWidth: maxPlayerNameWidth,
+                isCompact: false
             )
         }
         .padding(.horizontal)
@@ -278,12 +280,13 @@ struct GameView: View {
                     isActive: gameModel.currentPlayer == 3,
                     bgColor: playerBGColors[2],
                     accentColor: playerAccentColors[2],
-                    nameFieldWidth: maxPlayerNameWidth
+                    nameFieldWidth: maxPlayerNameWidth,
+                    isCompact: false
                 )
                 .opacity(1.0)
             } else {
                  // Invisible placeholder to maintain layout balance
-                 PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
+                 PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth, isCompact: false)
                  .opacity(0)
             }
 
@@ -303,12 +306,13 @@ struct GameView: View {
                     isActive: gameModel.currentPlayer == 4,
                     bgColor: playerBGColors[3],
                     accentColor: playerAccentColors[3],
-                    nameFieldWidth: maxPlayerNameWidth
+                    nameFieldWidth: maxPlayerNameWidth,
+                    isCompact: false
                 )
                  .opacity(1.0)
             } else {
                  // Invisible placeholder
-                 PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
+                 PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth, isCompact: false)
                  .opacity(0)
             }
         }
@@ -370,13 +374,14 @@ struct GameView: View {
                     isActive: gameModel.currentPlayer == 1,
                     bgColor: playerBGColors[0],
                     accentColor: playerAccentColors[0],
-                    nameFieldWidth: maxPlayerNameWidth
+                    nameFieldWidth: maxPlayerNameWidth,
+                    isCompact: false
                 )
 
                 Spacer()
 
                 // Letter Selection in the center
-                iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors, showBackground: true)
+                iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors, showBackground: true, isCompact: false)
 
                 Spacer()
 
@@ -388,7 +393,8 @@ struct GameView: View {
                     isActive: gameModel.currentPlayer == 2,
                     bgColor: playerBGColors[1],
                     accentColor: playerAccentColors[1],
-                    nameFieldWidth: maxPlayerNameWidth
+                    nameFieldWidth: maxPlayerNameWidth,
+                    isCompact: false
                 )
             }
             .padding(.horizontal)
@@ -407,11 +413,12 @@ struct GameView: View {
                         isActive: gameModel.currentPlayer == 3,
                         bgColor: playerBGColors[2],
                         accentColor: playerAccentColors[2],
-                        nameFieldWidth: maxPlayerNameWidth
+                        nameFieldWidth: maxPlayerNameWidth,
+                        isCompact: false
                     )
                     .opacity(1.0)
                 } else {
-                    PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
+                    PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth, isCompact: false)
                         .opacity(0)
                 }
 
@@ -431,11 +438,12 @@ struct GameView: View {
                         isActive: gameModel.currentPlayer == 4,
                         bgColor: playerBGColors[3],
                         accentColor: playerAccentColors[3],
-                        nameFieldWidth: maxPlayerNameWidth
+                        nameFieldWidth: maxPlayerNameWidth,
+                        isCompact: false
                     )
                     .opacity(1.0)
                 } else {
-                    PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
+                    PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth, isCompact: false)
                         .opacity(0)
                 }
             }
@@ -466,96 +474,121 @@ struct GameView: View {
         .padding(.top) // Keep top padding for status bar area
     }
 
-    // MARK: - iPad Portrait Layout (existing iPad layout)
+                // MARK: - iPad Portrait Layout (existing iPad layout)
     @ViewBuilder
     private var iPadPortraitLayout: some View {
-        VStack(spacing: 15) {
+        VStack(spacing: 0) {
             titleHeader
-                .padding(.bottom, 5)
+                .padding(.bottom, 2)
 
-            // Top row: Player 1, Letter Selection, Player 2
-            HStack(spacing: 20) {
-                // Player 1
-                PlayerScoreView(
-                    playerNumber: 1,
-                    playerName: gameModel.playerNames[0],
-                    score: gameModel.playerScores[0],
-                    isActive: gameModel.currentPlayer == 1,
-                    bgColor: playerBGColors[0],
-                    accentColor: playerAccentColors[0],
-                    nameFieldWidth: maxPlayerNameWidth
-                )
+            // Top section: Players 1 & 2 centered between title and board
+            VStack(spacing: 8) {
+                // Top row: Player 1, Letter Selection, Player 2
+                HStack(spacing: 15) {
+                    // Player 1
+                    PlayerScoreView(
+                        playerNumber: 1,
+                        playerName: gameModel.playerNames[0],
+                        score: gameModel.playerScores[0],
+                        isActive: gameModel.currentPlayer == 1,
+                        bgColor: playerBGColors[0],
+                        accentColor: playerAccentColors[0],
+                        nameFieldWidth: maxPlayerNameWidth,
+                        isCompact: false // Use larger size for iPad portrait
+                    )
 
-                Spacer()
+                    Spacer()
 
-                // Letter Selection in the center
-                iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors, showBackground: false)
+                    // Letter Selection in the center
+                    iPadLetterSelectionView(
+                        selectedLetter: $selectedLetter,
+                        currentPlayer: gameModel.currentPlayer,
+                        playerAccentColors: playerAccentColors,
+                        showBackground: false,
+                        isCompact: false // Use larger size for iPad portrait
+                    )
 
-                Spacer()
+                    Spacer()
 
-                // Player 2
-                PlayerScoreView(
-                    playerNumber: 2,
-                    playerName: gameModel.playerNames[1],
-                    score: gameModel.playerScores.count > 1 ? gameModel.playerScores[1] : 0,
-                    isActive: gameModel.currentPlayer == 2,
-                    bgColor: playerBGColors[1],
-                    accentColor: playerAccentColors[1],
-                    nameFieldWidth: maxPlayerNameWidth
-                )
+                    // Player 2
+                    PlayerScoreView(
+                        playerNumber: 2,
+                        playerName: gameModel.playerNames[1],
+                        score: gameModel.playerScores.count > 1 ? gameModel.playerScores[1] : 0,
+                        isActive: gameModel.currentPlayer == 2,
+                        bgColor: playerBGColors[1],
+                        accentColor: playerAccentColors[1],
+                        nameFieldWidth: maxPlayerNameWidth,
+                        isCompact: false // Use larger size for iPad portrait
+                    )
+                }
+                .padding(.horizontal)
             }
-            .padding(.horizontal)
+            .frame(height: 120) // Fixed height for top section
 
-            // Game Board
+            // Game Board - use flexible spacing
+            Spacer(minLength: 20)
+
             gameBoardView
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 8)
 
-            // Bottom row: Player 3, Restart Button, Player 4
-            HStack(spacing: 20) {
-                // Player 3
-                if gameModel.numberOfPlayers > 2 {
-                    PlayerScoreView(
-                        playerNumber: 3,
-                        playerName: gameModel.playerNames[2],
-                        score: gameModel.playerScores.count > 2 ? gameModel.playerScores[2] : 0,
-                        isActive: gameModel.currentPlayer == 3,
-                        bgColor: playerBGColors[2],
-                        accentColor: playerAccentColors[2],
-                        nameFieldWidth: maxPlayerNameWidth
-                    )
-                    .opacity(1.0)
-                } else {
-                    PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
-                        .opacity(0)
+            Spacer(minLength: 20)
+
+            // Bottom section: Players 3 & 4 centered between board and bottom
+            VStack(spacing: 8) {
+                // Bottom row: Player 3, Restart Button, Player 4
+                HStack(spacing: 15) {
+                    // Player 3
+                    if gameModel.numberOfPlayers > 2 {
+                        PlayerScoreView(
+                            playerNumber: 3,
+                            playerName: gameModel.playerNames[2],
+                            score: gameModel.playerScores.count > 2 ? gameModel.playerScores[2] : 0,
+                            isActive: gameModel.currentPlayer == 3,
+                            bgColor: playerBGColors[2],
+                            accentColor: playerAccentColors[2],
+                            nameFieldWidth: maxPlayerNameWidth,
+                            isCompact: false // Use larger size for iPad portrait
+                        )
+                        .opacity(1.0)
+                    } else {
+                        PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth, isCompact: false)
+                            .opacity(0)
+                    }
+
+                    Spacer()
+
+                    // Restart Button
+                    restartButtonView
+
+                    Spacer()
+
+                    // Player 4
+                    if gameModel.numberOfPlayers > 3 {
+                        PlayerScoreView(
+                            playerNumber: 4,
+                            playerName: gameModel.playerNames[3],
+                            score: gameModel.playerScores.count > 3 ? gameModel.playerScores[3] : 0,
+                            isActive: gameModel.currentPlayer == 4,
+                            bgColor: playerBGColors[3],
+                            accentColor: playerAccentColors[3],
+                            nameFieldWidth: maxPlayerNameWidth,
+                            isCompact: false // Use larger size for iPad portrait
+                        )
+                        .opacity(1.0)
+                    } else {
+                        PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth, isCompact: false)
+                            .opacity(0)
+                    }
                 }
-
-                Spacer()
-
-                // Restart Button
-                restartButtonView
-
-                Spacer()
-
-                // Player 4
-                if gameModel.numberOfPlayers > 3 {
-                    PlayerScoreView(
-                        playerNumber: 4,
-                        playerName: gameModel.playerNames[3],
-                        score: gameModel.playerScores.count > 3 ? gameModel.playerScores[3] : 0,
-                        isActive: gameModel.currentPlayer == 4,
-                        bgColor: playerBGColors[3],
-                        accentColor: playerAccentColors[3],
-                        nameFieldWidth: maxPlayerNameWidth
-                    )
-                    .opacity(1.0)
-                } else {
-                    PlayerScoreView.placeholder(nameFieldWidth: maxPlayerNameWidth)
-                        .opacity(0)
-                }
+                .padding(.horizontal)
+                .animation(.easeInOut, value: gameModel.numberOfPlayers)
             }
-            .padding(.horizontal)
-            .animation(.easeInOut, value: gameModel.numberOfPlayers)
+            .frame(height: 120) // Fixed height for bottom section
         }
         .padding(.top) // Keep top padding for status bar area
+        .padding(.bottom, 20) // Add bottom padding to give space from device edge
     }
 
     // MARK: - iPad Landscape Layout (new)
@@ -636,7 +669,7 @@ struct GameView: View {
 
         @ViewBuilder
     private var iPadLandscapeLetterSelection: some View {
-        iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors, showBackground: false)
+        iPadLetterSelectionView(selectedLetter: $selectedLetter, currentPlayer: gameModel.currentPlayer, playerAccentColors: playerAccentColors, showBackground: false, isCompact: false)
             .padding(.horizontal, 16)
     }
 
@@ -692,48 +725,49 @@ struct PlayerScoreView: View {
     let bgColor: Color
     let accentColor: Color
     let nameFieldWidth: CGFloat // Added this parameter
+    let isCompact: Bool // Added compact mode parameter
     @EnvironmentObject var localizationManager: LocalizationManager
 
     // Static placeholder view with same dimensions
-    static func placeholder(nameFieldWidth: CGFloat = 90) -> some View {
-        HStack(spacing: 8) {
-             Circle().fill(Color.clear).frame(width: 12, height: 12)
-             VStack(alignment: .leading, spacing: 2) {
-                 Text(" ").font(.system(size: 15)).lineLimit(1)
+    static func placeholder(nameFieldWidth: CGFloat = 90, isCompact: Bool = false) -> some View {
+        HStack(spacing: isCompact ? 6 : 8) {
+             Circle().fill(Color.clear).frame(width: isCompact ? 10 : 12, height: isCompact ? 10 : 12)
+             VStack(alignment: .leading, spacing: isCompact ? 1 : 2) {
+                 Text(" ").font(.system(size: isCompact ? 12 : 15)).lineLimit(1)
                      .frame(maxWidth: nameFieldWidth)
-                 Text(" ").font(.system(size: 24)).lineLimit(1)
+                 Text(" ").font(.system(size: isCompact ? 18 : 24)).lineLimit(1)
              }
          }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(height: 65)
+        .padding(.horizontal, isCompact ? 10 : 16)
+        .padding(.vertical, isCompact ? 6 : 10)
+        .frame(height: isCompact ? 45 : 65)
         .background(Color.clear)
         .cornerRadius(12)
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: isCompact ? 6 : 8) {
             Circle()
                 .fill(accentColor)
-                .frame(width: 12, height: 12)
+                .frame(width: isCompact ? 10 : 12, height: isCompact ? 10 : 12)
                 .shadow(color: isActive ? accentColor.opacity(0.6) : .clear, radius: 4, y: 1)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: isCompact ? 1 : 2) {
                 Text(playerName)
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .font(.system(size: isCompact ? 12 : 15, weight: .medium, design: .rounded))
                     .foregroundColor(AppColors.secondaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .frame(maxWidth: nameFieldWidth) // Apply the width
 
                 Text("\(score)")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(.system(size: isCompact ? 18 : 24, weight: .bold, design: .rounded))
                     .foregroundColor(accentColor)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(height: 65)
+        .padding(.horizontal, isCompact ? 10 : 16)
+        .padding(.vertical, isCompact ? 6 : 10)
+        .frame(height: isCompact ? 45 : 65)
         .background(bgColor)
         .cornerRadius(12)
         .overlay(
@@ -1000,6 +1034,7 @@ struct iPadLetterSelectionView: View {
     let currentPlayer: Int
     let playerAccentColors: [Color]
     let showBackground: Bool
+    let isCompact: Bool // Added compact mode parameter
     @EnvironmentObject var localizationManager: LocalizationManager
 
     private var currentAccentColor: Color {
@@ -1010,19 +1045,19 @@ struct iPadLetterSelectionView: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: isCompact ? 4 : 12) {
             Text(localized: "select_letter_prompt", localizationManager: localizationManager)
-                .font(.system(size: 18, weight: .medium))
+                .font(.system(size: isCompact ? 12 : 18, weight: .medium))
                 .foregroundColor(AppColors.secondaryText)
                 .multilineTextAlignment(.center)
 
-            HStack(spacing: 25) {
+            HStack(spacing: isCompact ? 12 : 25) {
                 LetterSelectionButton(letter: .o, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
                 LetterSelectionButton(letter: .s, selectedLetter: $selectedLetter, playerAccentColor: currentAccentColor)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 15)
+        .padding(.horizontal, isCompact ? 8 : 20)
+        .padding(.vertical, isCompact ? 6 : 15)
         .background(showBackground ? Color.white.opacity(0.8) : Color.clear)
         .cornerRadius(showBackground ? 16 : 0)
         .shadow(color: showBackground ? Color.black.opacity(0.05) : Color.clear, radius: showBackground ? 8 : 0, y: showBackground ? 4 : 0)
