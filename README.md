@@ -20,7 +20,7 @@ La política de privacidad está disponible en: `index.html`
 
 ## 🔗 Enlaces
 
-- **Política de Privacidad**: https://tuusuario.github.io/oso-privacy-policy/
+- **Política de Privacidad**: https://github.com/WaxacaBytes/oso-privacy-policy
 - **App Store**: [Enlace a App Store]
 
 ## 📧 Contacto
